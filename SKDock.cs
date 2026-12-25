@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SKDock")]
 [assembly: AssemblyDescription("Glass dock and notch for Windows")]
-[assembly: AssemblyVersion("6.0.1.0")]
+[assembly: AssemblyVersion("7.4.1.0")]
 
 namespace SKDock
 {
@@ -101,18 +101,18 @@ namespace SKDock
         public static int DeskInk = 0, DeskInkOwn = 0xFFFFFF, DeskSolid = 0, GraphStyle = 0;
         public static int DeskSeconds = 1, DeskDateStyle = 0, DeskDatePlace = 0;   // seconds: off, small, full; place: by style, above, below
         public static string DeskFont = ""; public static bool DeskFontAll = true;
-        public static string WeatherCity = "", WeatherSpot = ""; public static bool WeatherF = false, LyricsOn = true, NotchHello = true, ScreenTimeOn = true, NotchSlim = true, NeonState = true, NeonBlink = true; public static int NeonNews = 0xFFBE28;
+        public static string WeatherCity = "", WeatherSpot = ""; public static bool WeatherF = false, DockLyrics = true, LyricsOn = true, NotchHello = true, ScreenTimeOn = true, NotchSlim = true, NeonState = true, NeonBlink = true; public static int NeonNews = 0xFFBE28;
         public static int WaterDay = 0, WaterMl = 0, WaterGoal = 2000, WaterCup = 250, LyricsShift = 0, NotchMusic = 1, StartStyle = 2, StartTab = 2;
         public static string Picked = "";
         public static string HelloAll = "", HelloMorning = "", HelloAfternoon = "", HelloEvening = "", HelloNight = "";   // empty: the usual greeting
         public static bool DeskMusic = true, DeskMusicIdle = false, DeskHello = true, DeskDate = true;
         public static bool DockDrag = false, DockFloat = false;
-        public static string WallFolder = "";
+        public static string WallFolder = "", LiveFile = ""; public static int LiveKind = 0, LiveMuch = 50, LiveWhen = 0, LiveFrom = 18, LiveTo = 23; public static bool LiveSaves = false;      // live wallpaper: 0 off, 1 video, 2 snow, 3 rain, 4 fireflies, 5 stars
         public static int NotchX = 500, NotchY = 0;             // thousandths of the screen; 0 down = joined to the top edge
         public static bool NotchLock = false, NotchSwitches = true, NotchIcons = true;
         public static int Glow = 60, DeskPlace = 0, DeskSize = 100;
         public static bool AutoAccent = false, MusicBars = true, DeskClock = true;
-        public static bool Labels = true, OpenApps = true, StartButton = true, BinButton = true, BellButton = true, TrayButton = true, Hours24 = false; public static string BellSeen = "", StartBefore = ""; public static string StartIcon = ""; public static bool PhoneOn = true, PhoneAuto = false, NightOn = false, SysButton = true, BellWindows = true; public static int NightWarm = 60, StartGlyph = 0; public static int StartColour = 0; public static int Black = 1;       // 0 glass, 1 black notch and panels, 2 black everywhere
+        public static bool Labels = true, OpenApps = true, StartButton = true, BinButton = true, BellButton = true, TrayButton = true, Hours24 = false; public static string BellSeen = "", StartBefore = ""; public static string StartIcon = "", OldLook = "", GitName = "", IsleOrder = ""; public static bool PhoneOn = true, PhoneAuto = false, NightOn = false, SysButton = true, BellWindows = true; public static int NightWarm = 60, StartGlyph = 0; public static int StartColour = 0; public static int Black = 1;       // 0 glass, 1 black notch and panels, 2 black everywhere
         public static bool Notch = true, GlassNotch = true, NotchSong = true, NotchTuck = true, RamSaver = false, HideTaskbar = true;
         public static string Widgets = "clock,meter,net";
         public static int TaskbarState = -1;          // Windows' own setting, kept so it can be put back
@@ -132,7 +132,7 @@ namespace SKDock
                 }
             }
             catch (Exception e) { Program.Log(e); }
-            if (!File.Exists(FileName)) { SetupVersion = 55; StartColour = -1; WideBar(); DeskWidgets = "clock,music,weather"; Pins = Shell.ImportTaskbarPins(); Save(); return; }
+            if (!File.Exists(FileName)) { SetupVersion = 70; StartColour = -1; WideBar(); Islands(); DeskWidgets = "clock,music,weather"; Pins = Shell.ImportTaskbarPins(); Save(); return; }
             bool placed = false;
             foreach (string line in File.ReadAllLines(FileName))
             {
@@ -171,12 +171,13 @@ namespace SKDock
             }
             if (SetupVersion < 55) { bool from54 = SetupVersion == 54; SetupVersion = from54 ? 55 : SetupVersion; StartColour = -1; if (from54) Save(); }
             if (SetupVersion < 54) { SetupVersion = 55; StartStyle = 2; Black = 1; Save(); }
+            if (SetupVersion < 70) { SetupVersion = 70; Islands(); Save(); }          // from 7.0: glass pills; Settings, Dock, Layout brings the old look back
             Clamp(ref WaterMl, 0, 20000); Clamp(ref LyricsShift, -100, 100); Clamp(ref WaterGoal, 500, 6000); Clamp(ref WaterCup, 50, 1000); Clamp(ref NotchMusic, 0, 1); Clamp(ref StartStyle, 0, 2); Clamp(ref Black, 0, 2); Clamp(ref NightWarm, 10, 100); Clamp(ref StartTab, 0, 3);
             Clamp(ref DeskSeconds, 0, 2); Clamp(ref DeskDateStyle, 0, 8); Clamp(ref DeskDatePlace, 0, 2); Clamp(ref DeskInk, 0, 3); Clamp(ref DeskSolid, 0, 100); Clamp(ref GraphStyle, 0, 3);
-            Clamp(ref DockPos, 0, 1000); Clamp(ref Speed, 30, 250); Clamp(ref Spread, 10, 45); Clamp(ref Spring, 0, 100); Clamp(ref DeskStyle, 0, 5); Clamp(ref WidgetStyle, 0, 1); Clamp(ref WidgetSide, 0, 1); Clamp(ref DockWidth, 0, 1); Clamp(ref DeskSide, 0, 2);
+            Clamp(ref DockPos, 0, 1000); Clamp(ref Speed, 30, 250); Clamp(ref Spread, 10, 45); Clamp(ref Spring, 0, 100); Clamp(ref DeskStyle, 0, 5); Clamp(ref WidgetStyle, 0, 2); Clamp(ref WidgetSide, 0, 1); Clamp(ref DockWidth, 0, 1); Clamp(ref DeskSide, 0, 2);
             Clamp(ref IconSize, 28, 72); Clamp(ref Spacing, 5, 50); Clamp(ref Zoom, 0, 100); Clamp(ref Corners, 0, 70);
             Clamp(ref Margin, 0, 40); Clamp(ref Blur, 4, 40); Clamp(ref Align, 0, 2); Clamp(ref HideMode, 0, 2); Clamp(ref Marker, 0, 2);
-            Clamp(ref Glass, -1, 95); Clamp(ref NotchWidth, 160, 340); Clamp(ref FocusMinutes, 1, 600); Clamp(ref ClockStyle, 0, 1); Clamp(ref Glow, 0, 100); Clamp(ref DeskPlace, 0, 2); Clamp(ref Edge, 0, 3); Clamp(ref NotchX, 0, 1000); Clamp(ref NotchY, 0, 1000); Clamp(ref HoverStyle, 0, 7); Clamp(ref TileLayout, 0, 3); Clamp(ref TileGap, 0, 40); Clamp(ref WallMinutes, 0, 120); Clamp(ref SearchWith, 0, 2); Clamp(ref DeskSize, 50, 160);
+            Clamp(ref LiveKind, 0, 5); Clamp(ref LiveMuch, 10, 100); Clamp(ref LiveWhen, 0, 2); Clamp(ref LiveFrom, 0, 23); Clamp(ref LiveTo, 0, 23); Clamp(ref Glass, -1, 95); Clamp(ref NotchWidth, 160, 340); Clamp(ref FocusMinutes, 1, 600); Clamp(ref ClockStyle, 0, 1); Clamp(ref Glow, 0, 100); Clamp(ref DeskPlace, 0, 2); Clamp(ref Edge, 0, 3); Clamp(ref NotchX, 0, 1000); Clamp(ref NotchY, 0, 1000); Clamp(ref HoverStyle, 0, 7); Clamp(ref TileLayout, 0, 3); Clamp(ref TileGap, 0, 40); Clamp(ref WallMinutes, 0, 120); Clamp(ref SearchWith, 0, 2); Clamp(ref DeskSize, 50, 160);
         }
 
         static void Clamp(ref int v, int lo, int hi) { v = Math.Max(lo, Math.Min(hi, v)); }
@@ -200,6 +201,30 @@ namespace SKDock
             }
             foreach (string p in Pins) o.Add("pin=" + p);
             try { File.WriteAllLines(FileName, o.ToArray()); } catch (Exception e) { Program.Log(e); }
+        }
+
+        // Separate glass pills. The look it replaces is kept, so it can come back.
+        public static bool Isle { get { return WidgetStyle == 2; } }
+        const string LookParts = ",theme,iconsize,spacing,corners,margin,blur,marker,tint,accent,glass,widgetstyle,widgetside,widgets,autoaccent,glow,black,glassnotch,notchy,notchmusic,dockwidth,notchwidth,sysbutton,startcolour,";
+        public static void Islands()
+        {
+            if (!Isle)
+            {
+                List<string> o = new List<string>(); foreach (FieldInfo f in Fields()) if (LookParts.Contains("," + f.Name.ToLowerInvariant() + ",") && f.Name != "StartColour") { object v = f.GetValue(null); o.Add(f.Name + ":" + (v is bool ? ((bool)v ? "1" : "0") : v.ToString())); }
+                OldLook = string.Join(";", o.ToArray());
+            }
+            bool net = Has("net") || Widgets == "", disk = Has("disk"), water = Has("water") && WaterDay > 0;
+            WidgetStyle = 2; WidgetSide = 0; Widgets = "github,meter," + (net ? "net," : "") + (disk ? "disk," : "") + "weather,clock,music" + (water ? ",water" : ""); Theme = "Smoke"; Tint = Accent = Glass = -1; AutoAccent = true; SysButton = true;
+            Black = 0; GlassNotch = true; if (NotchY == 0) NotchY = 8; NotchMusic = 0; NotchWidth = Math.Max(NotchWidth, 200); Marker = 1; Glow = 0; Blur = 22; IconSize = Math.Min(IconSize, 36); Spacing = 20; Margin = 8; DockWidth = 0;
+        }
+        public static void Before()
+        {
+            foreach (string t in OldLook.Split(';'))
+            {
+                int i = t.IndexOf(':'), n; if (i < 0) continue; string v = t.Substring(i + 1);
+                foreach (FieldInfo f in Fields()) if (f.Name == t.Substring(0, i)) { if (f.FieldType == typeof(string)) f.SetValue(null, v); else if (f.FieldType == typeof(bool)) f.SetValue(null, v == "1"); else if (int.TryParse(v, out n)) f.SetValue(null, n); }
+            }
+            OldLook = "";
         }
 
         // The two ready-made layouts.
@@ -264,6 +289,7 @@ namespace SKDock
             new Theme("Cherry", Color.FromArgb(135, 255, 226, 236), Color.FromArgb(70, 16, 40), Color.FromArgb(232, 58, 120), 210),
             new Theme("Volt", Color.FromArgb(190, 8, 12, 10), Color.White, Color.FromArgb(178, 255, 62), 90),
             new Theme("OLED black", Color.FromArgb(255, 0, 0, 0), Color.White, Color.FromArgb(158, 128, 255), 70),
+            new Theme("Smoke", Color.FromArgb(158, 13, 14, 22), Color.White, Color.FromArgb(138, 124, 255), 62),
             new Theme("Clear", Color.FromArgb(46, 20, 24, 34), Color.White, Color.FromArgb(150, 200, 255), 130)
         };
         public static Color Mix(Color a, Color b, float k)
@@ -379,11 +405,11 @@ namespace SKDock
             Tiler.Watch(); Wallpaper.Timed(); ScreenTime.Tick(); Notices.Tick(false); NightLight.Tick();
             if (++ticks == 12 || ticks % 240 == 0) { GC.Collect(); GC.WaitForPendingFinalizers(); }   // clear start-up leftovers, then every few minutes
             Dock.Second();
-            Notch.Second();
+            Notch.Second(); LiveWall.Sync();
             if (!MenuOpen && !Launcher.Visible) { Dock.KeepOnTop(); Notch.KeepOnTop(); }
         }
 
-        public static readonly string[,] WidgetNames = { { "clock", "Clock" }, { "battery", "Battery" }, { "music", "Music" }, { "water", "Water" }, { "colors", "Colour picker" }, { "date", "Calendar" }, { "meter", "CPU and RAM" }, { "net", "Network speed" }, { "disk", "Disk space" }, { "day", "Day progress" } };
+        public static readonly string[,] WidgetNames = { { "clock", "Clock" }, { "battery", "Battery" }, { "music", "Music" }, { "water", "Water" }, { "colors", "Colour picker" }, { "date", "Calendar" }, { "meter", "CPU and RAM" }, { "net", "Network speed" }, { "disk", "Disk space" }, { "day", "Day progress" }, { "weather", "Weather" }, { "github", "GitHub activity" } };
         SettingsWindow settings;
 
         public void OpenSettings()
@@ -424,6 +450,7 @@ namespace SKDock
             }
             else if (id == 23) { if (Settings.HideTaskbar) Taskbar.Peek(); }
             else if (id == 22) { Settings.AutoTile = false; tiled = false; Tiler.Undo(); Notch.Flash(-1, "Windows put back", -1); }
+            else if (id == 33) Notch.Flash(-1, LiveWall.Toggle(), -1);
             else if (id == 31 || id == 32) Notch.Flash(-1, Wallpaper.Change(id == 31 ? 1 : -1), -1);
         }
         bool tiled; DateTime tiledAt;
@@ -477,7 +504,7 @@ namespace SKDock
             Launcher.Shut();
             Dock.Close();
             Notch.Close();
-            NightLight.Off(); ScreenTime.Save(); Desk.CloseAll();
+            LiveWall.End(); NightLight.Off(); ScreenTime.Save(); Desk.CloseAll();
             ExitThread();
         }
     }
@@ -485,6 +512,7 @@ namespace SKDock
     // ---------------------------------------------------------------- Live numbers
     static class Stats
     {
+        public static readonly float[] CpuPast = new float[20]; public static float RamUsed;
         public static float Cpu, Ram, Battery = -1;
         public static bool Charging;
         public static float Down, Up, Disk;               // bytes per second; share of C: in use
@@ -504,7 +532,8 @@ namespace SKDock
             }
             Native.MEMORYSTATUSEX m = new Native.MEMORYSTATUSEX();
             m.dwLength = (uint)Marshal.SizeOf(typeof(Native.MEMORYSTATUSEX));
-            if (Native.GlobalMemoryStatusEx(ref m)) Ram = m.dwMemoryLoad / 100f;
+            if (Native.GlobalMemoryStatusEx(ref m)) { Ram = m.dwMemoryLoad / 100f; RamUsed = (m.a - m.b) / 1073741824f; }
+            Array.Copy(CpuPast, 1, CpuPast, 0, CpuPast.Length - 1); CpuPast[CpuPast.Length - 1] = Cpu;
             Net();
             Switches.Poll(false);
             if (diskAt == -1 || Environment.TickCount - diskAt > 60000)
@@ -796,7 +825,7 @@ namespace SKDock
         {
             IntPtr make = Handle;                              // create the window now
             GC.KeepAlive(make);
-            idle.Interval = 45;
+            idle.Interval = this is NotchWindow ? 25 : 45;
             idle.Tick += delegate { if (!running.WaitOne(0)) Tick(); };
             idle.Start();
             Thread t = new Thread(delegate()
@@ -868,8 +897,29 @@ namespace SKDock
             G.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         }
 
+        // A second picture of the same size, prepared in advance and then laid over the canvas as a whole.
+        IntPtr sheetDc, sheetDib, sheetOld; Bitmap sheet; Graphics sheetG;
+        protected void Prepare(Action draw)
+        {
+            if (sheet == null || sheet.Width != Canvas.Width || sheet.Height != Canvas.Height)
+            {
+                FreeSheet(); Native.BITMAPINFOHEADER bi = new Native.BITMAPINFOHEADER(); bi.biSize = Marshal.SizeOf(typeof(Native.BITMAPINFOHEADER)); bi.biWidth = Canvas.Width; bi.biHeight = -Canvas.Height; bi.biPlanes = 1; bi.biBitCount = 32; IntPtr bits;
+                sheetDc = Native.CreateCompatibleDC(IntPtr.Zero); sheetDib = Native.CreateDIBSection(sheetDc, ref bi, 0, out bits, IntPtr.Zero, 0); sheetOld = Native.SelectObject(sheetDc, sheetDib);
+                sheet = new Bitmap(Canvas.Width, Canvas.Height, Canvas.Width * 4, PixelFormat.Format32bppPArgb, bits); sheetG = Graphics.FromImage(sheet); sheetG.SmoothingMode = SmoothingMode.AntiAlias; sheetG.InterpolationMode = InterpolationMode.Bilinear; sheetG.PixelOffsetMode = PixelOffsetMode.HighQuality; sheetG.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            }
+            Graphics keep = G; G = sheetG; try { G.ResetTransform(); G.Clear(Color.Transparent); draw(); G.ResetTransform(); G.Flush(FlushIntention.Sync); } finally { G = keep; }
+        }
+        protected void Lay2(RectangleF part, float a)
+        {
+            Rectangle q = Rectangle.Intersect(Rectangle.Round(part), new Rectangle(0, 0, Canvas.Width, Canvas.Height)); if (sheet == null || q.Width <= 0 || q.Height <= 0) return;
+            G.Flush(FlushIntention.Sync); Native.BLENDFUNCTION b = new Native.BLENDFUNCTION(); b.SourceConstantAlpha = (byte)Math.Max(0, Math.Min(255, (int)(a * 255))); b.AlphaFormat = 1; AlphaBlend(memDc, q.X, q.Y, q.Width, q.Height, sheetDc, q.X, q.Y, q.Width, q.Height, b);
+        }
+        [DllImport("msimg32.dll")] static extern bool AlphaBlend(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int fw, int fh, Native.BLENDFUNCTION b);
+        void FreeSheet() { if (sheet == null) return; sheetG.Dispose(); sheet.Dispose(); sheet = null; Native.SelectObject(sheetDc, sheetOld); Native.DeleteObject(sheetDib); Native.DeleteDC(sheetDc); }
+
         protected void FreeCanvas()
         {
+            FreeSheet();
             if (Canvas == null) return;
             G.Dispose(); Canvas.Dispose(); Canvas = null;
             Native.SelectObject(memDc, oldBmp);
@@ -937,18 +987,31 @@ namespace SKDock
             return backdrop;
         }
 
+        Bitmap flat, flatOf, litOf; float lit; string flatKey = "";
         protected void Plate(RectangleF r, GraphicsPath path, Rectangle area, int least = 0, int most = 255, int bright = -1)
         {
             Theme t = Theme.Current; bool black = Settings.Black == 2 && t.Text.GetBrightness() > 0.5f;
-            Bitmap bg = black ? null : Backdrop(area);
-            if (bg != null)
+            Bitmap bg = black ? null : Backdrop(area); bool ready = false;
+            if (bg != null && !(this is DockWindow || this is NotchWindow))
                 using (TextureBrush tb = new TextureBrush(bg, WrapMode.TileFlipXY)) { tb.ScaleTransform(Wallpaper.Shrink, Wallpaper.Shrink); G.FillPath(tb, path); }
             int a = Math.Max(least, bg != null ? Math.Min(most, (int)t.Tint.A) : Math.Max((int)t.Tint.A, 200));
             Color tint = t.Tint;
             if (bright == 1) { tint = Color.FromArgb(240, 243, 250); a = 104; }     // light glass over a light page
             else if (bright == 0 && t.Text.GetBrightness() < 0.5f) { tint = Color.FromArgb(14, 17, 28); a = Math.Max(a, 90); }
             if (black) { a = 255; tint = Color.Black; }
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(a, tint))) G.FillPath(b, path);
+            if (bg != null && (this is DockWindow || this is NotchWindow))      // these two move a lot, so their glass is stretched and tinted once and then only cut out
+            {
+                if (this is DockWindow && Settings.Isle) { if (litOf != bg) { litOf = bg; lit = Behind.Light(bg, new Rectangle(0, 0, area.Width, area.Height)); } a = Math.Max(a, 150 + (int)(lit * 78)); }      // darker over bright pages, so the words stay clear
+                a = Math.Min(255, a / 4 * 4 + 2); string k = a + "|" + tint.ToArgb() + "|" + area.Width + "x" + area.Height;
+                if (flat == null || flatOf != bg || flatKey != k)
+                {
+                    flatOf = bg; flatKey = k; if (flat == null || flat.Width != area.Width || flat.Height != area.Height) { if (flat != null) flat.Dispose(); flat = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb); }
+                    using (Graphics g = Graphics.FromImage(flat)) { g.CompositingMode = CompositingMode.SourceCopy; g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(bg, new Rectangle(0, 0, bg.Width * Wallpaper.Shrink, bg.Height * Wallpaper.Shrink)); g.CompositingMode = CompositingMode.SourceOver; using (SolidBrush b = new SolidBrush(Color.FromArgb(a, tint))) g.FillRectangle(b, 0, 0, area.Width, area.Height); }
+                }
+                InterpolationMode im = G.InterpolationMode; PixelOffsetMode pm = G.PixelOffsetMode; G.InterpolationMode = InterpolationMode.NearestNeighbor; G.PixelOffsetMode = PixelOffsetMode.None;
+                using (TextureBrush tb = new TextureBrush(flat, WrapMode.TileFlipXY)) G.FillPath(tb, path); G.InterpolationMode = im; G.PixelOffsetMode = pm; ready = true;
+            }
+            if (!ready) using (SolidBrush b = new SolidBrush(Color.FromArgb(a, tint))) G.FillPath(b, path);
             RectangleF rr = RectangleF.Inflate(r, 1, 1);
             using (LinearGradientBrush sheen = new LinearGradientBrush(rr, Color.FromArgb(t.Rim / 4, Color.White), Color.FromArgb(0, Color.White), 90f))
                 G.FillPath(sheen, path);
@@ -999,7 +1062,7 @@ namespace SKDock
     }
 
     // ---------------------------------------------------------------- Dock
-    enum Kind { Start, App, Gap, Clock, Date, Meter, Net, Disk, Day, Bin, Battery, Cpu, Ram, Colors, Music, Water, Bell, Tray, Sys }
+    enum Kind { Start, App, Gap, Clock, Date, Meter, Net, Disk, Day, Bin, Battery, Cpu, Ram, Colors, Music, Water, Bell, Tray, Sys, Weather, Git }
 
     class Item
     {
@@ -1021,7 +1084,7 @@ namespace SKDock
         readonly Dictionary<string, Bitmap> icons = new Dictionary<string, Bitmap>();
         readonly Item start = new Item(Kind.Start, "All apps"), clock = new Item(Kind.Clock, ""),
                       meter = new Item(Kind.Meter, ""), date = new Item(Kind.Date, ""), net = new Item(Kind.Net, ""),
-                      disk = new Item(Kind.Disk, ""), battery = new Item(Kind.Battery, ""), cpu = new Item(Kind.Cpu, ""), ram = new Item(Kind.Ram, ""),
+                      git = new Item(Kind.Git, "GitHub"), weather = new Item(Kind.Weather, ""), disk = new Item(Kind.Disk, ""), battery = new Item(Kind.Battery, ""), cpu = new Item(Kind.Cpu, ""), ram = new Item(Kind.Ram, ""),
                       colors = new Item(Kind.Colors, ""), music = new Item(Kind.Music, ""), day = new Item(Kind.Day, ""), water = new Item(Kind.Water, ""), bin = new Item(Kind.Bin, "Recycle Bin"), bell = new Item(Kind.Bell, "Notifications"), tray = new Item(Kind.Tray, "Background apps"), sys = new Item(Kind.Sys, "Quick settings");
         Font labelFont;
         float zoom, shown = 1;
@@ -1170,11 +1233,11 @@ namespace SKDock
         }
 
         // Called once a second for the clock and widgets.
-        public void Second() { Compose(others); dirty = true; }
+        public void Second() { if (Settings.Has("github")) GitHub.Tick(); if (Settings.Isle && Settings.Has("weather")) Weather.Tick(); Compose(others); dirty = true; }
 
         void Compose(List<Item> extra)
         {
-            bool cards = Settings.WidgetStyle == 1 && Settings.Edge != 1 && Settings.Edge != 2;     // cards need width
+            bool isle = Settings.Isle, cards = Settings.WidgetStyle >= 1 && Settings.Edge != 1 && Settings.Edge != 2;     // cards need width
             List<Item> wid = new List<Item>();
             if (Settings.Has("clock")) wid.Add(clock);
             if (Settings.Has("battery") && Stats.Battery >= 0) wid.Add(battery);
@@ -1183,6 +1246,7 @@ namespace SKDock
             if (Settings.Has("colors")) wid.Add(colors);
             if (Settings.Has("meter")) { if (cards) { wid.Add(cpu); wid.Add(ram); } else wid.Add(meter); }
             if (Settings.Has("date")) wid.Add(date);
+            if (Settings.Has("github")) wid.Insert(0, git);
             if (Settings.Has("net")) wid.Add(net);
             if (Settings.Has("disk")) wid.Add(disk);
             if (Settings.Has("day")) wid.Add(day);
@@ -1202,8 +1266,25 @@ namespace SKDock
             if (Settings.BinButton) n.Add(bin);
             items = n;
 
+            if (isle)
+            {
+                Dictionary<string, List<Item>> have = new Dictionary<string, List<Item>>(); List<Item> apps = new List<Item>(), more = new List<Item>(wid);
+                if (Settings.StartButton) apps.Add(start); apps.AddRange(pins); if (Settings.OpenApps) apps.AddRange(extra); if (apps.Count > 0) have["apps"] = apps;
+                if (Settings.Has("weather") && Weather.Now != null) more.Add(weather); if (Settings.SysButton) { more.Add(sys); more.Remove(battery); } if (Settings.Has("clock")) more.Remove(date);
+                if (Settings.TrayButton) more.Add(tray); if (Settings.BellButton) more.Add(bell); if (Settings.BinButton) more.Add(bin);
+                foreach (Item w0 in more) { w0.Card = cards && w0 != meter && w0 != day && w0 != date && w0 != tray && w0 != bell && w0 != bin; have[IdOf(w0)] = new List<Item>(new Item[] { w0 }); }
+                n = new List<Item>();
+                foreach (List<string> g in Order())
+                {
+                    bool lead = true;
+                    foreach (string id in g) { List<Item> l; if (!have.TryGetValue(id, out l)) continue; if (lead && n.Count > 0) n.Add(new Item(Kind.Gap, "")); lead = false; n.AddRange(l); }
+                }
+                items = n;
+            }
+            else { net.Card = disk.Card = weather.Card = git.Card = false; }
+
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-            string sig = n.Count + "," + extra.Count + "," + wa + "," + Settings.IconSize + "," + Settings.Zoom;
+            string sig = (isle ? "i" + (cards ? IsleSize(n) : 0) : "") + n.Count + "," + extra.Count + "," + wa + "," + Settings.IconSize + "," + Settings.Zoom;
             if (sig == signature) return;
             signature = sig;
             // Shrink to fit, leaving room for the icons to grow under the mouse.
@@ -1229,6 +1310,77 @@ namespace SKDock
             plateRest = Rectangle.Round(Map(mainRest, margin, w, thick)); plateRest.Offset(win.Location);
             restNow = plateRest;
             EnsureCanvas(win.Width, win.Height);
+        }
+
+        // Which things share a pill, and in which order. Things that are switched off keep their place.
+        const string UsualOrder = "git|cpu ram meter|net|disk|day|water|colors|weather sys battery clock date|music|apps|tray bell bin";
+        static string IdOf(Item i) { return i.Kind == Kind.Start || i.Kind == Kind.App ? "apps" : i.Kind.ToString().ToLowerInvariant(); }
+        static List<List<string>> Order()
+        {
+            List<List<string>> r = new List<List<string>>(); List<string> seen = new List<string>();
+            foreach (string g in (Settings.IsleOrder + "|" + UsualOrder).Split('|'))
+            {
+                List<string> l = new List<string>(); foreach (string id in g.Split(' ')) if (id != "" && !seen.Contains(id) && (" " + UsualOrder.Replace('|', ' ') + " ").Contains(" " + id + " ")) { seen.Add(id); l.Add(id); }
+                if (l.Count > 0) r.Add(l);
+            }
+            return r;
+        }
+        // Where a dragged thing would land: next to another one in its pill, or as a pill of its own beside one.
+        Item held; Point heldAt; string dropBy = ""; bool dropAfter, dropJoin; float dropLine;
+        void Aim(Point p)
+        {
+            heldAt = p; float m = Along(p), best = float.MaxValue; string own = IdOf(held); dropBy = "";
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].Kind == Kind.Gap) continue; int j = i; while (j + 1 < items.Count && items[j + 1].Kind != Kind.Gap) j++;
+                float lo = Low(items[i]), hi = High(items[j]), pad = S * 0.22f, edge = Math.Min((hi - lo) * 0.3f, S * 1.1f); string a = IdOf(items[i]), b = IdOf(items[j]);
+                bool alone = a == own && b == own, fixed0 = a == "apps" || own == "apps";
+                if (!alone && !fixed0 && m > lo + edge && m < hi - edge || !fixed0 && !alone && Same(i, j, own) && m > lo && m < hi)
+                {
+                    for (int k = i; k <= j; k++)
+                    {
+                        if (IdOf(items[k]) == own) continue; float mid = (Low(items[k]) + High(items[k])) / 2, far = Math.Abs(m - mid);
+                        if (far < best) { best = far; dropBy = IdOf(items[k]); dropAfter = m > mid; dropJoin = true; dropLine = dropAfter ? High(items[k]) + Space / 2 : Low(items[k]) - Space / 2; }
+                    }
+                    return;
+                }
+                for (int e = 0; e < 2; e++)
+                {
+                    float at = e == 0 ? lo - pad : hi + pad, far = Math.Abs(m - at); if (far >= best) continue;
+                    best = far; dropJoin = false; dropAfter = e == 1; dropBy = e == 0 ? a : b; dropLine = at + (e == 0 ? -1 : 1) * S * 0.1f;
+                }
+                i = j;
+            }
+        }
+        bool Same(int i, int j, string id) { for (int k = i; k <= j; k++) if (IdOf(items[k]) == id) return true; return false; }
+        float Low(Item i) { return upright ? i.Rect.Top : i.Rect.Left; }
+        float High(Item i) { return upright ? i.Rect.Bottom : i.Rect.Right; }
+        void Land()
+        {
+            string id = IdOf(held); held = null; if (dropBy == "" || dropBy == id) { dirty = true; return; }
+            List<List<string>> o = Order(); foreach (List<string> g in o) g.Remove(id);
+            for (int i = 0; i < o.Count; i++)
+            {
+                int at = o[i].IndexOf(dropBy); if (at < 0) continue;
+                if (dropJoin) o[i].Insert(at + (dropAfter ? 1 : 0), id); else o.Insert(i + (dropAfter ? 1 : 0), new List<string>(new string[] { id })); break;
+            }
+            List<string> t = new List<string>(); foreach (List<string> g in o) if (g.Count > 0) t.Add(string.Join(" ", g.ToArray()));
+            Settings.IsleOrder = string.Join("|", t.ToArray()); Settings.Save(); signature = ""; Compose(others); dirty = true; Fast(true);
+        }
+        void DrawHeld(Theme t)
+        {
+            float pad = S * 0.22f, deep = S + pad * 2; Color acc = t.Accent;
+            if (dropBy != "" && dropBy != IdOf(held))
+            {
+                RectangleF l = Map(dropLine - Dpi * 1.5f, margin + S * 0.10f, Dpi * 3, deep - S * 0.20f);
+                for (int i = 2; i >= 0; i--) using (GraphicsPath p = Round(RectangleF.Inflate(l, i * Dpi * 2, i * Dpi * 2), Dpi * (1.5f + i * 2))) using (SolidBrush b = new SolidBrush(Color.FromArgb(i == 0 ? 255 : 50, acc))) G.FillPath(b, p);
+            }
+            RectangleF old = held.Rect; float len = upright ? old.Height : old.Width, m = Math.Max(S * 0.4f, Math.Min((upright ? win.Height : win.Width) - len - S * 0.4f, Along(heldAt) - len / 2)); held.Rect = Map(m, margin + pad + S * 0.30f, len, upright ? old.Width : old.Height);
+            RectangleF q = RectangleF.Inflate(held.Rect, S * 0.18f, S * 0.10f); using (GraphicsPath p = Round(q, Math.Min(q.Width, q.Height) / 2)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(236, 22, 23, 34))) G.FillPath(b, p); using (Pen n = new Pen(acc, Dpi * 1.5f)) G.DrawPath(n, p); }
+            DrawItem(held, t); held.Rect = old;
+            if (upright || dropBy == "" || dropBy == IdOf(held)) return;
+            string say = dropJoin ? "Join this pill" : "Own pill here"; RectangleF tip = new RectangleF(q.X + q.Width / 2 - Px(52), side == 3 ? q.Bottom + Px(5) : q.Y - Px(27), Px(104), Px(22));
+            using (GraphicsPath p = Round(tip, Px(11))) using (SolidBrush b = new SolidBrush(Color.FromArgb(240, 16, 17, 26))) G.FillPath(b, p); Text2(say, tip, Px(11.5f), FontStyle.Bold, Color.White, StringAlignment.Center);
         }
 
         int side, margin, mainRest; bool upright;
@@ -1262,11 +1414,18 @@ namespace SKDock
         float gapExtra; bool wideNow; Item lastHover;
         static float Units(Item i)
         {
-            if (i.Kind == Kind.Gap) return 0.12f;
+            if (i.Kind == Kind.Gap) return Settings.Isle ? Math.Max(0.08f, 0.62f - Settings.Spacing / 50f) : 0.12f;
             if (!i.Card) return 1;
+            if (Settings.Isle)
+                switch (i.Kind)
+                {
+                    case Kind.Git: return 4.25f; case Kind.Cpu: return 2.95f; case Kind.Ram: return 3.0f; case Kind.Net: return 2.1f; case Kind.Disk: return 3.0f; case Kind.Weather: return 1.55f; case Kind.Battery: return 1.75f; case Kind.Water: return 1.9f;
+                    case Kind.Clock: return Settings.Hours24 ? 2.95f : 2.95f; case Kind.Music: return 6.0f; case Kind.Sys: return Stats.Battery < 0 ? 1.3f : 2.6f;
+                }
             if (i.Kind == Kind.Sys) return Stats.Battery < 0 ? 1.4f : 2.55f;
             return i.Kind == Kind.Clock ? 2.95f : i.Kind == Kind.Music ? 3.3f : i.Kind == Kind.Water ? 2.15f : i.Kind == Kind.Colors ? 1.25f : i.Kind == Kind.Battery ? 1.08f   : 1.75f;
         }
+        static int IsleSize(List<Item> l) { float u = 0; foreach (Item i in l) u += Units(i); return (int)(u * 100); }
         float WidthOf(Item i) { return S * Units(i) + (i.Kind == Kind.Gap ? gapExtra : 0); }
 
         // Decides visibility and runs animation. Fast only while something is moving.
@@ -1307,10 +1466,16 @@ namespace SKDock
             bool want = !full && (!covered || over || atEdge || App.MenuOpen || dragging || carried);
             if (over && shown < 0.5f && !atEdge && covered) want = false;
 
-            float shownGoal = want ? 1 : 0, zoomGoal = over && want && !App.MenuOpen && !carried ? 1 : 0;
+            float shownGoal = want ? 1 : 0, zoomGoal = over && want && !App.MenuOpen && !carried && held == null ? 1 : 0;
             bool alive = Settings.HoverStyle >= 3;                // styles that keep moving under a still mouse
             bool moving = settling | acting | Ease(ref shown, shownGoal, 0.30f) | Ease(ref zoom, zoomGoal, 0.30f);
             if (sparks.Count > 0) moving = true;
+            if (visible && Settings.Has("music"))               // the line being sung, on the music pill
+            {
+                Song sn = NowPlaying.Current; if (!Settings.Notch) Lyrics.Watch(sn); string li = Settings.DockLyrics && sn != null && sn.Playing ? Lyrics.Line(0) : "";
+                if (li != sungNow) { sungNow = li; sungAt = Environment.TickCount; dirty = true; }
+                if (Environment.TickCount - sungAt < 260) moving = true;
+            }
             foreach (Item i in items) if ((DateTime.Now - i.Bounce).TotalMilliseconds < 1300) moving = true;
             if (want && !visible) { LookBehind(win, Rectangle.Empty, true); sawAt = Environment.TickCount; visible = true; SetShown(true); }
             else if (visible && shown == 1 && !moving && (lastForeground != sawFor || Environment.TickCount - sawAt > 1500))
@@ -1404,6 +1569,24 @@ namespace SKDock
             if (left < 1) left = 1;
             if (left + width > len - 1) left = len - 1 - width;
 
+            if (Settings.Isle)                                  // one glass pill for every group
+            {
+                float at = left + pad, from = at;
+                for (int i = 0; i <= n; i++)
+                {
+                    if (i == n || items[i].Kind == Kind.Gap)
+                    {
+                        float to = at - Space; bool song = i > 0 && items[i - 1].Kind == Kind.Music; float more = song ? Dpi * 2 : 0;
+                        RectangleF q = Map(from - pad - more, margin - more, to - from + pad * 2 + more * 2, thick + more * 2); float round = Math.Min(q.Width, q.Height) / 2;
+                        for (int k = 4; k >= 1; k--) { RectangleF sh = RectangleF.Inflate(q, k * Dpi * 1.3f, k * Dpi * 1.3f); sh.Y += Dpi * 2; using (GraphicsPath p = Round(sh, round + k)) using (SolidBrush b = new SolidBrush(Color.FromArgb(13, 0, 0, 0))) G.FillPath(b, p); }
+                        using (GraphicsPath p = Round(q, round)) { Neon(q, p); Plate(q, p, win); }
+                        if (i < n) from = at + w[i] + Space;
+                    }
+                    if (i < n) at += w[i] + Space;
+                }
+            }
+            else
+            {
             RectangleF plate = Map(left, margin, width, thick);
             for (int i = 3; i >= 1; i--)
             {
@@ -1413,6 +1596,8 @@ namespace SKDock
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(16, 0, 0, 0))) G.FillPath(b, p);
             }
             using (GraphicsPath p = Round(plate, S * Settings.Corners / 100f)) { Neon(plate, p); Plate(plate, p, win); }
+
+            }
 
             x = left + pad;
             lastHover = hover; hover = null;
@@ -1431,12 +1616,13 @@ namespace SKDock
                     float px = side == 1 ? it.Rect.Left : side == 2 ? it.Rect.Right : it.Rect.X + it.Rect.Width / 2, py = side == 0 ? it.Rect.Bottom : side == 3 ? it.Rect.Top : it.Rect.Y + it.Rect.Height / 2;
                     G.TranslateTransform(px, py); G.RotateTransform(it.Turn); G.ScaleTransform(it.Sx, it.Sy); G.TranslateTransform(-px, -py);
                 }
-                DrawItem(it, t);
+                if (held == null || IdOf(it) != IdOf(held) || it.Kind == Kind.App) DrawItem(it, t);
                 if (posed) G.ResetTransform();
                 if (it.Kind == Kind.App) { DrawMark(it, t); Badge(it); }
-                if (it.Kind == Kind.Bell) Badge(it);
+                if (it.Kind == Kind.Bell && held != it) Badge(it);
                 x += w[i] + Space;
             }
+            if (held != null) DrawHeld(t);
             DrawSparks();
             bool peek = preview != null && preview.Shown2;
             if (hover != null && Settings.Labels && !dragging && !peek && zoom > 0.5f) DrawLabel(hover, t);
@@ -1515,16 +1701,132 @@ namespace SKDock
         // Card backgrounds: a darker pane on dark glass, a lighter one on light glass.
         void Pane(Item it, RectangleF r, Theme t)
         {
+            if (Settings.Isle)                                  // no boxes in the pill, only a light touch under the mouse
+            {
+                if (hover != it && lastHover != it) return; RectangleF q = RectangleF.Inflate(r, r.Height * 0.10f, r.Height * 0.06f);
+                using (GraphicsPath p = Round(q, q.Height / 2)) using (SolidBrush b = new SolidBrush(Color.FromArgb(26, t.Text))) G.FillPath(b, p); return;
+            }
             bool light = t.Text.GetBrightness() < 0.5f;
             int a = (light ? 120 : 84) + (hover == it || lastHover == it ? 40 : 0);
             using (GraphicsPath p = Round(RectangleF.Inflate(r, 0, -r.Height * 0.02f), r.Height * 0.26f))
             using (SolidBrush b = new SolidBrush(light ? Color.FromArgb(a, 255, 255, 255) : Color.FromArgb(a, 6, 8, 16))) G.FillPath(b, p);
         }
 
+        string sungNow = ""; int sungAt;
+        // One or two lines, as large as they fit; each new one comes in softly.
+        void Verse(RectangleF r, float u, Color ink)
+        {
+            float k = Math.Max(0, Math.Min(1, (Environment.TickCount - sungAt) / 240f)); r.Y += (1 - k) * u * 0.10f;
+            using (StringFormat sf = new StringFormat()) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(ink.A * (0.25f + 0.75f * k)), ink)))
+            {
+                sf.LineAlignment = StringAlignment.Center; sf.Trimming = StringTrimming.EllipsisWord; sf.FormatFlags = StringFormatFlags.LineLimit;
+                foreach (float z in new float[] { 0.38f, 0.33f, 0.285f })
+                    using (Font f = new Font("Segoe UI", u * z, FontStyle.Bold, GraphicsUnit.Pixel))
+                    {
+                        int chars, lines; G.MeasureString(sungNow, f, new SizeF(r.Width, u * 1.06f), sf, out chars, out lines);
+                        if (z > 0.29f && (chars < sungNow.Length || lines > (z > 0.35f ? 1 : 2))) continue;
+                        G.DrawString(sungNow, f, b, new RectangleF(r.X, r.Y - u * 0.03f, r.Width, u * 1.06f), sf); return;
+                    }
+            }
+        }
+
+        // Previous, play or pause, next: they come up while the mouse is on the song. Gives back where they begin.
+        readonly RectangleF[] songKeys = new RectangleF[3];
+        float SongKeys(RectangleF r, Song s, Color ink, Color acc)
+        {
+            float u = r.Height, k = u * 0.62f, g = u * 0.06f, x = r.Right - k * 3 - g * 2 - u * 0.02f, cy = r.Y + u / 2; Point c = PointToClient(Cursor.Position);
+            for (int i = 0; i < 3; i++)
+            {
+                RectangleF q = songKeys[i] = new RectangleF(x + i * (k + g), cy - k / 2, k, k); bool on = q.Contains(c), main = i == 1; float mx = q.X + k / 2, a = k * 0.19f;
+                using (SolidBrush b = new SolidBrush(main ? (on ? Theme.Mix(acc, Color.White, 0.25f) : acc) : Color.FromArgb(on ? 80 : 30, ink))) G.FillEllipse(b, q);
+                using (SolidBrush b = new SolidBrush(main ? (acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Color.White) : ink))
+                    if (main && s != null && s.Playing) { G.FillRectangle(b, mx - a * 0.95f, cy - a, a * 0.66f, a * 2); G.FillRectangle(b, mx + a * 0.29f, cy - a, a * 0.66f, a * 2); }
+                    else
+                    {
+                        float d = i == 0 ? -1 : 1, z = main ? a * 1.1f : a * 0.9f; G.FillPolygon(b, new PointF[] { new PointF(mx - d * z * 0.75f, cy - z), new PointF(mx + d * z, cy), new PointF(mx - d * z * 0.75f, cy + z) });
+                        if (!main) G.FillRectangle(b, d > 0 ? mx + z : mx - z * 1.35f, cy - z, z * 0.35f, z * 2);
+                    }
+            }
+            return x;
+        }
+
+        // Everything on one calm line: a small picture, a number, a few quiet words.
+        bool IsleCard(Item it, RectangleF r, Theme t, Color ink, Color soft)
+        {
+            float u = r.Height, big = u * 0.38f, small = u * 0.36f, x = r.X + u * 0.08f, cy = r.Y + u / 2; Color acc = t.Accent;
+            switch (it.Kind)
+            {
+                case Kind.Git:
+                    Pane(it, r, t);
+                    Text2("{ }", new RectangleF(x - u * 0.04f, r.Y - u * 0.03f, u * 0.7f, u), u * 0.38f, FontStyle.Regular, soft, StringAlignment.Near);
+                    if (Settings.GitName == "" || GitHub.Days == null) { Clipped(Settings.GitName == "" ? "Add GitHub username" : GitHub.Problem == "" ? "Loading..." : GitHub.Problem, new RectangleF(x + u * 0.60f, r.Y, r.Right - x - u * 0.60f, u), u * 0.32f, FontStyle.Regular, soft); return true; }
+                    int[][] g7 = GitHub.Days; int done = g7[6][0]; string num = done > 99 ? "99+" : done.ToString(); float nw = u * (0.10f + 0.23f * num.Length), sq = u * 0.225f, sx = r.Right - u * 0.06f - sq * 7 - u * 0.055f * 6;
+                    Text2(num, new RectangleF(x + u * 0.58f, r.Y, u * 1.2f, u), big, FontStyle.Bold, ink, StringAlignment.Near); if (num.Length < 3) Text2("today", new RectangleF(x + u * 0.58f + nw, r.Y, u * 1.4f, u), u * 0.34f, FontStyle.Regular, soft, StringAlignment.Near);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        int lv = Math.Max(0, Math.Min(4, g7[i][1])); RectangleF q = new RectangleF(sx + i * (sq + u * 0.055f), cy - sq / 2, sq, sq);
+                        using (GraphicsPath c = Round(q, sq * 0.26f)) using (SolidBrush b = new SolidBrush(lv == 0 ? Color.FromArgb(38, ink) : Color.FromArgb(new int[] { 0, 110, 160, 210, 255 }[lv], acc))) G.FillPath(b, c);
+                    }
+                    return true;
+                case Kind.Cpu:
+                    Pane(it, r, t);
+                    using (Pen p = new Pen(soft, Math.Max(1, u * 0.045f)))      // a chip
+                    {
+                        RectangleF c = new RectangleF(x + u * 0.07f, cy - u * 0.17f, u * 0.34f, u * 0.34f); using (GraphicsPath g = Round(c, u * 0.07f)) G.DrawPath(p, g); G.DrawRectangle(p, c.X + u * 0.11f, c.Y + u * 0.11f, u * 0.12f, u * 0.12f);
+                        for (int i = 0; i < 3; i++) { float k = c.X + u * (0.07f + i * 0.10f), l = c.Y + u * (0.07f + i * 0.10f); G.DrawLine(p, k, c.Y - u * 0.07f, k, c.Y); G.DrawLine(p, k, c.Bottom, k, c.Bottom + u * 0.07f); G.DrawLine(p, c.X - u * 0.07f, l, c.X, l); G.DrawLine(p, c.Right, l, c.Right + u * 0.07f, l); }
+                    }
+                    Text2((int)Math.Round(Stats.Cpu * 100) + "%", new RectangleF(x + u * 0.54f, r.Y, u * 1.2f, u), big, FontStyle.Bold, ink, StringAlignment.Near);
+                    float[] past = Stats.CpuPast; PointF[] line = new PointF[past.Length]; float x0 = x + u * 1.58f, wl = r.Right - u * 0.10f - x0, top = 0.12f; foreach (float f in past) top = Math.Max(top, f);
+                    for (int i = 0; i < line.Length; i++) line[i] = new PointF(x0 + wl * i / (line.Length - 1), cy + u * 0.19f - u * 0.40f * past[i] / top);
+                    using (Pen p = new Pen(acc, Math.Max(1.2f, u * 0.05f))) { p.LineJoin = LineJoin.Round; p.StartCap = p.EndCap = LineCap.Round; G.DrawCurve(p, line, 0.35f); }
+                    return true;
+                case Kind.Ram:
+                case Kind.Disk:
+                case Kind.Battery:
+                    Pane(it, r, t);
+                    bool ram = it.Kind == Kind.Ram, bat = it.Kind == Kind.Battery; float v = ram ? Stats.Ram : bat ? Math.Max(0, Stats.Battery) : Stats.Disk;
+                    Color ring = bat ? (Stats.Charging ? Color.FromArgb(48, 224, 122) : v < 0.205f ? Color.FromArgb(255, 90, 84) : Color.FromArgb(48, 224, 122)) : v > 0.88f ? Color.FromArgb(255, 92, 84) : v > 0.72f ? Color.FromArgb(255, 190, 60) : acc;
+                    Ring(new RectangleF(x, cy - u * 0.36f, u * 0.72f, u * 0.72f), u * 0.27f, v, ring);
+                    Text2(!ram && !bat ? Math.Round(Stats.DiskFree / 1073741824.0) + " GB" : (int)Math.Round(v * 100) + "%", new RectangleF(x + u * 0.76f, r.Y, u * 1.7f, u), big, FontStyle.Bold, ink, StringAlignment.Near);
+                    if (!bat) Text2(ram ? Stats.RamUsed.ToString("0.0", CultureInfo.InvariantCulture) + " GB" : "free", new RectangleF(r.X, r.Y, r.Width - u * 0.04f, u), small, FontStyle.Regular, soft, StringAlignment.Far);
+                    return true;
+                case Kind.Net:
+                    Pane(it, r, t);
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float ly = r.Y + u * (i == 0 ? 0.27f : 0.73f), a = u * 0.085f, ax = x + u * 0.12f; int d = i == 0 ? 1 : -1;
+                        using (Pen p = new Pen(i == 0 ? acc : soft, Math.Max(1.2f, u * 0.055f))) { p.StartCap = p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round; G.DrawLine(p, ax, ly - a * 1.5f, ax, ly + a * 1.5f); G.DrawLines(p, new PointF[] { new PointF(ax - a, ly + a * 0.5f * d), new PointF(ax, ly + a * 1.5f * d), new PointF(ax + a, ly + a * 0.5f * d) }); }
+                        Text2(Stats.Speed(i == 0 ? Stats.Down : Stats.Up) + "B/s", new RectangleF(x + u * 0.28f, ly - u * 0.25f, r.Width, u * 0.5f), u * 0.32f, i == 0 ? FontStyle.Bold : FontStyle.Regular, i == 0 ? ink : soft, StringAlignment.Near);
+                    }
+                    return true;
+                case Kind.Weather:
+                    Pane(it, r, t); Weather.Report w = Weather.Now; if (w == null) return true;
+                    Weather.Icon(G, w.Code, w.Day, new RectangleF(x, cy - u * 0.36f, u * 0.72f, u * 0.72f)); Text2(w.Temp + "\u00B0", new RectangleF(x + u * 0.72f, r.Y, u, u), big, FontStyle.Bold, ink, StringAlignment.Near); return true;
+                case Kind.Sys: Pane(it, r, t); Cluster(r, u, ink); return true;
+                case Kind.Clock:
+                    Pane(it, r, t); DateTime n = DateTime.Now; string at = n.ToString(Settings.Hours24 ? "HH:mm" : "h:mm");
+                    Text2(at, new RectangleF(r.X, r.Y, r.Width - u * 0.02f, u), u * 0.41f, FontStyle.Bold, ink, StringAlignment.Far); Text2(n.ToString("ddd d"), new RectangleF(x, r.Y, r.Width, u), small, FontStyle.Regular, soft, StringAlignment.Near); return true;
+                case Kind.Water:
+                    Pane(it, r, t); float dx = x + u * 0.26f, dr = u * 0.17f;
+                    using (GraphicsPath g = new GraphicsPath()) using (SolidBrush b = new SolidBrush(Color.FromArgb(74, 164, 255))) { g.AddArc(dx - dr, cy - dr * 0.55f, dr * 2, dr * 2, -20, 220); g.AddLine(dx - dr * 0.94f, cy + dr * 0.1f, dx, cy - dr * 1.75f); g.CloseFigure(); G.FillPath(b, g); }
+                    Text2(Water.L(Water.Ml), new RectangleF(x + u * 0.5f, r.Y, r.Width, u), big, FontStyle.Bold, ink, StringAlignment.Near); return true;
+                case Kind.Music:
+                    Pane(it, r, t); Song s = NowPlaying.Current; bool on = s != null && s.Playing; float art = u * 0.84f, tx = x + art + u * 0.16f, tw = r.Right - tx - (on ? u * 0.82f : u * 0.1f);
+                    if (hover == it) { on = false; tw = SongKeys(r, s, ink, acc) - tx - u * 0.06f; } else songKeys[0] = songKeys[1] = songKeys[2] = RectangleF.Empty;
+                    NowPlaying.DrawArt(G, s ?? new Song(), new RectangleF(x - u * 0.04f, cy - art / 2, art, art), art * 0.30f, 1, acc);
+                    if (s == null) { Clipped("Nothing playing", new RectangleF(tx, r.Y, tw, u), small, FontStyle.Regular, soft); return true; }
+                    if (sungNow != "" && hover != it) Verse(new RectangleF(tx, r.Y, tw, u), u, ink); else {
+                    Clipped(s.Title, new RectangleF(tx, r.Y + u * 0.03f, tw, u * 0.50f), u * 0.335f, FontStyle.Bold, ink); Clipped((s.Playing ? "" : "Paused  ") + s.Artist, new RectangleF(tx, r.Y + u * 0.47f, tw, u * 0.46f), u * 0.30f, FontStyle.Regular, soft); }
+                    if (on) Loudness.Bars(G, new RectangleF(r.Right - u * 0.68f, cy - u * 0.22f, u * 0.60f, u * 0.44f), 5, acc, Theme.Mix(acc, Color.White, 0.35f)); return true;
+            }
+            return false;
+        }
+
         bool DrawCard(Item it, RectangleF r, Theme t)
         {
             float u = r.Height;
             Color ink = t.Text, soft = Color.FromArgb(180, t.Text);
+            if (Settings.Isle && IsleCard(it, r, t, ink, soft)) return true;
             if (it.Kind == Kind.Clock)
             {
                 Pane(it, r, t);
@@ -1601,7 +1903,9 @@ namespace SKDock
                 Pane(it, r, t);
                 Song s = NowPlaying.Current;
                 float a = u * 0.74f, m = u * 0.13f, tx = r.X + m + a + u * 0.14f, w = r.Right - tx - m;
+                if (hover == it) w = SongKeys(r, s, ink, t.Accent) - tx - u * 0.05f; else songKeys[0] = songKeys[1] = songKeys[2] = RectangleF.Empty;
                 NowPlaying.DrawArt(G, s ?? new Song(), new RectangleF(r.X + m, r.Y + m, a, a), u * 0.17f, 1, t.Accent);
+                if (sungNow != "" && hover != it) { Verse(new RectangleF(tx, r.Y, w, u), u * 0.72f, ink); return true; }
                 Clipped(s == null ? "No music" : s.Title, new RectangleF(tx, r.Y + u * 0.17f, w, u * 0.32f), u * 0.215f, FontStyle.Bold, ink);
                 Clipped(s == null ? "Play something" : (s.Playing ? "" : "Paused  ") + s.Artist, new RectangleF(tx, r.Y + u * 0.49f, w, u * 0.28f), u * 0.175f, FontStyle.Regular, soft);
                 return true;
@@ -1661,6 +1965,7 @@ namespace SKDock
             RectangleF r = it.Rect;
             if (it.Kind == Kind.Gap)
             {
+                if (Settings.Isle) return;
                 using (Pen p = new Pen(Color.FromArgb(70, t.Text), Math.Max(1, Dpi)))
                     if (upright) G.DrawLine(p, r.X + r.Width * 0.12f, r.Y + r.Height / 2, r.Right - r.Width * 0.12f, r.Y + r.Height / 2);
                     else G.DrawLine(p, r.X + r.Width / 2, r.Y + r.Height * 0.12f, r.X + r.Width / 2, r.Bottom - r.Height * 0.12f);
@@ -1705,6 +2010,8 @@ namespace SKDock
                 Text2((int)(v * 100) + "", r, u * 0.24f, FontStyle.Bold, Color.White, StringAlignment.Center);
                 return;
             }
+            if (it.Kind == Kind.Git) { Tile(r, Color.FromArgb(225, 24, 27, 40)); int[][] q = GitHub.Days; Text2(q == null ? "{ }" : q[6][0].ToString(), new RectangleF(r.X, r.Y + r.Width * .12f, r.Width, r.Width * .46f), r.Width * 0.36f, FontStyle.Bold, Color.White, StringAlignment.Center); Text2("commits", new RectangleF(r.X, r.Y + r.Width * .55f, r.Width, r.Width * .28f), r.Width * 0.17f, FontStyle.Regular, Color.FromArgb(190, 255, 255, 255), StringAlignment.Center); return; }
+            if (it.Kind == Kind.Weather) { Weather.Report w = Weather.Now; if (w != null) { Weather.Icon(G, w.Code, w.Day, new RectangleF(r.X + r.Width * .2f, r.Y, r.Width * .6f, r.Width * .6f)); Text2(w.Temp + "\u00B0", new RectangleF(r.X, r.Y + r.Width * .56f, r.Width, r.Width * .4f), r.Width * 0.3f, FontStyle.Bold, t.Text, StringAlignment.Center); } return; }
             if (it.Kind == Kind.Sys) { Tile(r, Color.FromArgb(225, 24, 27, 40)); Switches.Icon(G, 0, new RectangleF(r.X + r.Width * .3f, r.Y + r.Width * .16f, r.Width * .4f, r.Width * .4f), Color.White, 1, Dpi); Text2(Stats.Battery < 0 ? "" : (int)Math.Round(Stats.Battery * 100) + "%", new RectangleF(r.X, r.Y + r.Width * .56f, r.Width, r.Width * .3f), r.Width * 0.24f, FontStyle.Bold, Color.White, StringAlignment.Center); return; }
             if (it.Kind == Kind.Tray)
             {
@@ -1749,6 +2056,7 @@ namespace SKDock
 
         void Tile(RectangleF r, Color c)
         {
+            if (Settings.Isle && c.R < 60 && c.A > 200) return;      // the pill itself is the background
             using (GraphicsPath p = Round(RectangleF.Inflate(r, -r.Width * 0.06f, -r.Width * 0.06f), r.Width * 0.24f))
             using (SolidBrush b = new SolidBrush(c)) G.FillPath(b, p);
         }
@@ -1783,15 +2091,15 @@ namespace SKDock
         void DrawStart(RectangleF r, Theme t)
         {
             float u = r.Width;
-            using (GraphicsPath p = Round(RectangleF.Inflate(r, -u * 0.06f, -u * 0.06f), u * 0.24f))
+            if (!Settings.Isle) using (GraphicsPath p = Round(RectangleF.Inflate(r, -u * 0.06f, -u * 0.06f), u * 0.24f))
             using (LinearGradientBrush b = new LinearGradientBrush(r, ControlPaint.Light(t.Accent, 0.4f), ControlPaint.Dark(t.Accent, 0.05f), 60f)) G.FillPath(b, p);
-            Bitmap sign = StartSign.Pic; if (sign != null) { float k = u * 0.48f; InterpolationMode im = G.InterpolationMode; G.InterpolationMode = InterpolationMode.HighQualityBicubic; G.DrawImage(sign, new RectangleF(r.X + (u - k) / 2, r.Y + (u - k) / 2, k, k)); G.InterpolationMode = im; return; }
+            Bitmap sign = StartSign.Pic; if (sign != null) { float k = u * (Settings.Isle ? 0.62f : 0.48f); InterpolationMode im = G.InterpolationMode; G.InterpolationMode = InterpolationMode.HighQualityBicubic; G.DrawImage(sign, new RectangleF(r.X + (u - k) / 2, r.Y + (u - k) / 2, k, k)); G.InterpolationMode = im; return; }
             if (StartSign.Font != "")
             {
                 using (GraphicsPath p = new GraphicsPath()) using (FontFamily ff = new FontFamily(StartSign.Font)) using (SolidBrush b = new SolidBrush(Color.White))
                 {
                     p.AddString(((char)StartSign.Code).ToString(), ff, 0, 100, new PointF(0, 0), StringFormat.GenericTypographic); RectangleF q = p.GetBounds();
-                    if (q.Width > 1) { float k = u * 0.46f / Math.Max(q.Width, q.Height); using (Matrix m = new Matrix(k, 0, 0, k, r.X + u / 2 - (q.X + q.Width / 2) * k, r.Y + u / 2 - (q.Y + q.Height / 2) * k)) p.Transform(m); G.FillPath(b, p); return; }
+                    if (q.Width > 1) { float k = u * (Settings.Isle ? 0.62f : 0.46f) / Math.Max(q.Width, q.Height); using (Matrix m = new Matrix(k, 0, 0, k, r.X + u / 2 - (q.X + q.Width / 2) * k, r.Y + u / 2 - (q.Y + q.Height / 2) * k)) p.Transform(m); G.FillPath(b, p); return; }
                 }
             }
             else StartSign.Find(delegate { dirty = true; });
@@ -1865,9 +2173,11 @@ namespace SKDock
             if (i.Kind == Kind.Sys) return (Switches.Network != "" ? Switches.Network + "   " : "") + "Quick settings";
             if (i.Kind == Kind.Bell) return Notices.Access != 1 ? "Notifications" : i.Unread > 0 ? i.Unread + (i.Unread == 1 ? " new notification" : " new notifications") : Notices.All.Count > 0 ? "Notifications" : "No notifications";
             if (i.Kind == Kind.Colors) return "Pick a colour from the screen";
-            if (i.Kind == Kind.Music) return NowPlaying.Current == null ? "Music" : NowPlaying.Current.Playing ? "Click to pause" : "Click to play";
+            if (i.Kind == Kind.Music) { Song q = NowPlaying.Current; return q == null ? "Nothing playing" : q.Title + (q.Artist == "" ? "" : "  \u00B7  " + q.Artist); }
             if (i.Kind == Kind.Date) return DateTime.Now.ToString("dddd, d MMMM yyyy");
             if (i.Kind == Kind.Net) return "Down " + Stats.Speed(Stats.Down) + "B/s   Up " + Stats.Speed(Stats.Up) + "B/s";
+            if (i.Kind == Kind.Git) { int[][] q = GitHub.Days; if (Settings.GitName == "") return "Click to add your GitHub name"; if (q == null) return "GitHub: " + (GitHub.Problem == "" ? "loading" : GitHub.Problem); int all = 0; foreach (int[] d in q) all += d[0]; return Settings.GitName + ": " + q[6][0] + " today, " + all + " in 7 days"; }
+            if (i.Kind == Kind.Weather) { Weather.Report w = Weather.Now; return w == null ? "Weather" : w.Place + ", " + Weather.Words(w.Code).ToLower() + ", high " + w.Hi + "\u00B0, low " + w.Lo + "\u00B0"; }
             if (i.Kind == Kind.Disk) return "Disk " + (int)(Stats.Disk * 100) + "% used, " + Stats.DiskFree / 1073741824 + " GB free";
             if (i.Kind == Kind.Day) return (int)(DateTime.Now.TimeOfDay.TotalDays * 100) + "% of today is over";
             return i.Name;
@@ -1907,7 +2217,7 @@ namespace SKDock
         {
             pressed = At(e.Location); pressAt = e.Location; dragging = false; startWas = App.StartOpen();
             // Pinned apps change places when dragged; anything else moves the whole dock.
-            carry = e.Button == MouseButtons.Left && Settings.DockDrag && (pressed == null || !pressed.Pinned);
+            carry = e.Button == MouseButtons.Left && Settings.DockDrag && (pressed == null || !pressed.Pinned && !Settings.Isle);
             carried = false; carryAt = Cursor.Position;
         }
 
@@ -1941,6 +2251,11 @@ namespace SKDock
                 if (carried) CarryTo(p);
                 return;
             }
+            if (Settings.Isle && e.Button == MouseButtons.Left && pressed != null && pressed.Kind != Kind.App && pressed.Kind != Kind.Gap)
+            {
+                if (held == null && Math.Abs(e.X - pressAt.X) + Math.Abs(e.Y - pressAt.Y) < Px(9)) return;
+                dragging = true; held = pressed; Aim(e.Location); dirty = true; return;
+            }
             if (e.Button != MouseButtons.Left || pressed == null || !pressed.Pinned) return;
             if (!dragging && Math.Abs(Along(e.Location) - Along(pressAt)) < S * 0.45f) return;
             dragging = true;
@@ -1958,7 +2273,7 @@ namespace SKDock
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            bool was = dragging || carried; dragging = false;
+            bool was = dragging || carried; dragging = false; if (held != null) { Land(); pressed = null; carry = carried = false; return; }
             if (carried) Settings.Save();
             carry = carried = false;
             Item i = At(e.Location);
@@ -1986,13 +2301,15 @@ namespace SKDock
                 case Kind.Clock:
                 case Kind.Date:
                 case Kind.Day: Shell.OpenSoon("ms-settings:dateandtime"); return;
+                case Kind.Weather: Rectangle wr = Rectangle.Round(i.Rect); wr.Offset(win.Location); app2 = wr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(WeatherPanel), delegate { return new WeatherPanel(app2); }); })); return;
+                case Kind.Git: if (Settings.GitName == "" || GitHub.Problem == "Name not found") Ask.GitHub2(); else { Rectangle gr = Rectangle.Round(i.Rect); gr.Offset(win.Location); app2 = gr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(GitPanel), delegate { return new GitPanel(app2); }); })); } return;
                 case Kind.Net: Shell.OpenSoon("ms-settings:network"); return;
                 case Kind.Disk: Shell.OpenSoon("ms-settings:storagesense"); return;
                 case Kind.Cpu:
                 case Kind.Ram:
                 case Kind.Meter: Shell.OpenSoon("taskmgr.exe"); return;
                 case Kind.Battery: Shell.OpenSoon("ms-settings:powersleep"); return;
-                case Kind.Music: NowPlaying.Command(1); dirty = true; return;
+                case Kind.Music: int sk = 1; for (int k = 0; k < 3; k++) if (songKeys[k].Contains(pressAt)) sk = k; NowPlaying.Command(sk); dirty = true; return;
                 case Kind.Water: Water.Add(Settings.WaterCup); Desk.Sync(false); dirty = true; return;
                 case Kind.Colors: ColourClick(i, PointToClient(Cursor.Position)); return;
                 case Kind.Tray: Rectangle tr = Rectangle.Round(i.Rect); tr.Offset(win.Location); app2 = tr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(QuietPanel), delegate { return new QuietPanel(app2); }); })); return;
@@ -2056,6 +2373,7 @@ namespace SKDock
             else
             {
                 m.Items.Add("Task Manager", null, delegate { Shell.OpenSoon("taskmgr.exe", "Task Manager"); });
+                if (Settings.LiveKind > 0) m.Items.Add(LiveWall.Playing ? "Turn live wallpaper off" : "Turn live wallpaper on", null, delegate { app.Key(33); });
                 m.Items.Add("Taskbar settings", null, delegate { Shell.OpenSoon("ms-settings:taskbar", "Taskbar settings"); });
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add("Dock settings", null, delegate { app.OpenSettings(); });
@@ -2213,6 +2531,7 @@ namespace SKDock
             graphOn = Settings.MusicBars && NowPlaying.Current != null && NowPlaying.Current.Playing;
             lineOn = NowPlaying.Current != null && NowPlaying.Current.Len > 0; wordsOn = NowPlaying.Current != null && NowPlaying.Current.Playing && (Lyrics.Has || Lyrics.State != "");
             top1 = side != 0 || Floating ? Px(8) : 0;
+            if (Settings.Isle && side == 0) { if (graphOn && Lay(false, 0) + top1 + Px(20) > b.Height) graphOn = false; if (wordsOn && Lay(false, 0) + top1 + Px(20) > b.Height) wordsOn = false; }      // small screens
             H = Math.Min(b.Height, (int)(Lay(false, 0) + top1 + Px(8)));
             int x = b.X + Settings.NotchX * b.Width / 1000, y = b.Y + Settings.NotchY * b.Height / 1000;
             if (side != 0)
@@ -2282,8 +2601,17 @@ namespace SKDock
             s.Offset(win.X, win.Y);
             s.Height = Math.Max(s.Height, 3);
             if (side != 0) { s.X -= side == 1 ? 2 : 0; s.Width += 2; }
+            else
+            {
+                float edge0 = Screen.PrimaryScreen.Bounds.Top; if (s.Y - edge0 < Px(24)) { s.Height += s.Y - edge0; s.Y = edge0; }      // the gap above a floating pill counts too: just push the mouse to the top
+                s.X -= Px(4); s.Width += Px(8); s.Height += Px(tuck > 0.5f ? 0 : 4);
+            }
             bool over = want && visible && s.Contains(c);
             if (!over) hoverSince = DateTime.MaxValue;
+            // The mouse is on its way: get the panel ready before it arrives.
+            if (visible && open == 0 && !over && RectangleF.Inflate(s, Px(150), Px(170)).Contains(c)) { if (sheetAt == 0 || Environment.TickCount - sheetAt > 1500) Ahead(); }
+            else if (sheetAt != 0 && open == 0 && !over && Environment.TickCount - sheetAt > 1500) sheetAt = 0;
+            if (!over) { }
             else if (hoverSince == DateTime.MaxValue) { hoverSince = DateTime.Now; if (open < 0.02f) Look2(); }
             if (visible && open == 0 && !grabbed && (fg != lookedAt || Environment.TickCount - lookTime > 1500)) { lookedAt = fg; Look2(); }
             if (grabbed && (Control.MouseButtons & MouseButtons.Left) == 0)      // the button was let go somewhere else
@@ -2292,9 +2620,9 @@ namespace SKDock
                 grabbed = moving2 = false; Capture = false;
             }
             if (grabbed && moving2) DragTo(c);
-            bool big = !moving2 && (drag >= 0 || (over && (open > 0.5f || (DateTime.Now - hoverSince).TotalMilliseconds > (tuck > 0.5f ? 320 : 90))) || DateTime.Now < celebrate);
+            bool big = !moving2 && (drag >= 0 || (over && (open > 0.5f || (DateTime.Now - hoverSince).TotalMilliseconds > (tuck > 0.5f ? 110 : 15))) || DateTime.Now < celebrate);
             // A maximised window has tabs or a title up here, so shrink out of its way.
-            bool small = Settings.NotchTuck && !Floating && !moving2 && !big && (!Counting || Slim) && Crowded();
+            bool small = Settings.NotchTuck && (!Floating || Settings.NotchY < 20) && !moving2 && !big && (!Counting || Slim) && Crowded();
 
             int h = -1;
             if (over && open > 0.9f)
@@ -2334,7 +2662,7 @@ namespace SKDock
             else if (flashText != null || flashIcon != 0) { flashText = null; flashIcon = 0; dirty = true; }
             if (song != seen) { if (seen == null || song == null || song.Title != seen.Title || song.Playing != seen.Playing || song.Art != seen.Art) dirty = true; seen = song; }
             int md = Mood(); if (md != mood) { mood = md; dirty = true; } Moody();
-            bool moving = changing | Ease(ref moodOn, mood > 0 ? 1 : 0, 0.12f) | Ease(ref say, flash && side != 0 && !big ? 1 : 0, 0.24f) | Ease(ref open, big ? 1 : 0, 0.24f) | Ease(ref longer, sung != "" && !flash ? 1 : 0, 0.2f) | Ease(ref wide, flash || greeting || (Settings.NotchSong && song != null && song.Playing) ? 1 : 0, 0.2f) | Ease(ref tuck, small ? 1 : 0, 0.24f)
+            bool moving = changing | Ease(ref moodOn, mood > 0 ? 1 : 0, 0.12f) | Ease(ref say, flash && side != 0 && !big ? 1 : 0, 0.24f) | Ease(ref open, big ? 1 : 0, big ? 0.40f : 0.32f) | Ease(ref longer, sung != "" && !flash ? 1 : 0, 0.2f) | Ease(ref wide, flash || greeting || (Settings.NotchSong && song != null && song.Playing) ? 1 : 0, 0.2f) | Ease(ref tuck, small ? 1 : 0, 0.24f)
                         | Ease(ref shown, want ? 1 : 0, 0.3f);
             if (want && !visible) { visible = true; dirty = true; SetShown(true); }
             if (big && !wasBig)
@@ -2347,9 +2675,9 @@ namespace SKDock
             bool music = Settings.MusicBars && visible && song != null && song.Playing && (big || (small ? Slim : Settings.NotchSong)); small0 = small;
             Loudness.Wanted = music;
             bool turning = visible && big && song != null && song.Playing && page == 0 && Environment.TickCount - beatAt > 30;
-            bool beat = greeting || turning || mood == 3 && visible && open < 0.3f && Environment.TickCount - beatAt > 30 || mood == 2 && Settings.NeonBlink && visible && open < 0.3f && Environment.TickCount - beatAt > 70 || big && page == 4 && swTab && watch.IsRunning && Environment.TickCount - beatAt > 60 || music && (big || Environment.TickCount - beatAt > (small ? 60 : 85));
+            bool beat = greeting || turning || mood == 3 && visible && open < 0.3f && Environment.TickCount - beatAt > 30 || mood == 2 && Settings.NeonBlink && visible && open < 0.3f && Environment.TickCount - beatAt > 70 || big && page == 4 && swTab && watch.IsRunning && Environment.TickCount - beatAt > 60 || music && Environment.TickCount - beatAt > (big ? 33 : small ? 60 : 85);
             if (beat) beatAt = Environment.TickCount;
-            if (visible && (moving || dirty || beat || (over && Settings.Glow > 0))) { Draw(); dirty = false; }
+            if (visible && (moving || dirty || beat || (over && Settings.Glow > 0 && Environment.TickCount - beatAt > 33))) { Draw(); dirty = false; }
             if (!want && visible && shown == 0) { visible = false; SetShown(false); }
             Fast(moving || over || grabbed || greeting || mood == 3);
         }
@@ -2377,17 +2705,19 @@ namespace SKDock
             float c0 = Math.Min(W - Px(16), cw + Px(150) * wide + Px(70) * longer * wide), w = c0 + (W - Px(16) - c0) * open, h = ch + (H - Px(8) - top1 - ch) * open;
             float hidden = tuck * (1 - open);
             w -= hidden * (Px(70) + Px(70) * longer * wide);
-            h -= hidden * (ch - Px(Slim ? 15 : 5));
+            h -= hidden * (ch - Px(Slim ? 15 : 5)); float raise = Floating && Settings.NotchY < 20 ? hidden * top0 : 0;      // tucked away it sits on the very edge
             float x = Math.Max(Px(8), Math.Min(W - Px(8) - w, centre - w / 2));
             if (!Floating && Settings.NotchX == 500) x = (W - w) / 2f;
-            return new RectangleF(x, top0 + (top1 - top0) * open, w, h);
+            return new RectangleF(x, top0 + (top1 - top0) * open - raise, w, h);
         }
 
+        int sheetAt;                                            // when the big panel was last drawn in advance; 0 = not yet
+        void Ahead() { Prepare(delegate { G.TranslateTransform(0, top1); DrawLarge(1); }); sheetAt = Environment.TickCount | 1; }
         void Draw()
         {
             G.Clear(Color.Transparent);
             RectangleF s = Shape();
-            float rad = Math.Min(Px(13) + Px(13) * open, s.Height * 0.8f);
+            float rad = Math.Min(Px(13) + Px(13) * open, s.Height * 0.8f); if (Settings.Isle && Floating) rad = Math.Min(s.Height / 2, Px(15) + Px(9) * open);
             using (GraphicsPath p = new GraphicsPath())
             {
                 float d = Math.Max(1, Math.Min(rad * 2, s.Height));
@@ -2405,9 +2735,10 @@ namespace SKDock
                 if (Settings.GlassNotch && Settings.Black == 0)
                 {
                     Rectangle part = Rectangle.Round(s); part.Intersect(new Rectangle(0, 0, win.Width, win.Height));
-                    float li = Behind.Light(Backdrop(win), part);
+                    if (open == 0 || Environment.TickCount - lightAt > 400) { lightAt = Environment.TickCount; light0 = Behind.Light(Backdrop(win), part); } float li = light0;      // measuring it for every frame would slow the opening
                     pale = pale ? li > 0.52f : li > 0.62f;      // the gap keeps it from flickering between the two
-                    Plate(full0, p, win, 66 + (int)(Math.Min(0.62f, li) * 150), 175, pale ? 1 : 0);
+                    if (Settings.Isle) { pale = false; Plate(full0, p, win, 172 + (int)(Math.Min(0.8f, li) * 40), 215, 0); }
+                    else Plate(full0, p, win, 66 + (int)(Math.Min(0.62f, li) * 150), 175, pale ? 1 : 0);
                 }
                 else
                 {
@@ -2426,8 +2757,12 @@ namespace SKDock
                     else { G.TranslateTransform(0, s.Y); DrawSmall(s, little); }
                     G.ResetTransform();
                 }
-                float full = Math.Max(0, (open - 0.45f) / 0.55f);
-                if (full > 0.02f) { G.TranslateTransform(0, top1); DrawLarge(full); G.ResetTransform(); }
+                float full = Math.Max(0, (open - 0.30f) / 0.70f);
+                if (open < 0.999f && full > 0.02f || open < 0.999f && sheetAt == 0)      // on the way: the prepared picture slides in
+                {
+                    if (sheetAt == 0) Ahead(); if (full > 0.02f) Lay2(s, full);
+                }
+                else if (full > 0.02f) { G.TranslateTransform(0, top1); DrawLarge(full); G.ResetTransform(); sheetAt = 0; }
                 G.Clip = old;
                 old.Dispose();
                 float edge = Math.Max(slim, moodOn * (1 - Math.Min(1, open * 3)));
@@ -2437,6 +2772,7 @@ namespace SKDock
         }
 
         // Text follows the theme on glass, so it stays readable on the light one.
+        float light0; int lightAt;
         static bool pale;                                      // the glass is over something bright
         static Color Ink { get { return !Settings.GlassNotch || Settings.Black > 0 ? Color.White : pale ? Color.FromArgb(22, 27, 42) : Color.White; } }
         static Color Soft { get { return Color.FromArgb(205, Ink); } }
@@ -2832,12 +3168,92 @@ namespace SKDock
         int hotPower = -1, armed = -1; bool powerOpen; DateTime armedAt;
         static readonly int[] Row = { 3, 4, 5, 6, 12, 7, 10, 11 };
 
+        void Card2(RectangleF r, float rad, Color c, float a) { using (GraphicsPath p = Round(r, rad)) using (SolidBrush b = new SolidBrush(A(a, c))) G.FillPath(b, p); }
+
+        // The song on a card of its own: square cover, thin line, white play button.
+        float SongCard(bool draw, float a, float x, float y, float w, Song now, Color acc, Color dim)
+        {
+            float h = Px(108); if (!draw) return y + h;
+            Color warm = now != null && now.Art != null ? Tone(now.Art, acc) : acc; RectangleF card = new RectangleF(x, y, w, h);
+            using (GraphicsPath p = Round(card, Px(16))) using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(card, 2, 2), A(a, Color.FromArgb(96, warm)), A(a, Color.FromArgb(34, Theme.Mix(warm, Ink, 0.4f))), 0f)) G.FillPath(b, p);
+            RectangleF art = new RectangleF(x + Px(11), y + Px(11), h - Px(22), h - Px(22)); if (Settings.NotchMusic == 1) Record.Draw(G, now, art, a, acc); else NowPlaying.DrawArt(G, now ?? new Song(), art, Px(12), a * (now == null ? 0.6f : 1), acc);
+            float tx = art.Right + Px(13), right = x + w - Px(14), tw = right - tx, tagW = now == null ? 0 : Px(now.Phone ? 58 : 62);
+            Str(now == null ? "Nothing playing" : now.Title, tx, y + Px(9), tw - tagW - Px(4), Px(21), 14.5f, FontStyle.Bold, A(a, Ink), StringAlignment.Near);
+            Str(now == null ? "Press play" : (now.Playing ? "" : "Paused   ") + now.Artist, tx, y + Px(29), tw, Px(17), 12, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+            if (now != null) { RectangleF tag = new RectangleF(right - tagW, y + Px(11), tagW, Px(17)); Card2(tag, Px(8), Color.FromArgb(44, Ink), a); Machine(tag.X + Px(11), tag.Y + tag.Height / 2, Px(5), now.Phone, A(a, Ink)); Str(now.Phone ? "Phone" : "Laptop", tag.X + Px(18), tag.Y, tagW - Px(18), tag.Height, 10.5f, FontStyle.Bold, A(a, Ink), StringAlignment.Near); }
+            progress = RectangleF.Empty; float ky = y + Px(67), key = Px(32);
+            if (now != null && now.Len > 0)
+            {
+                double at = NowPlaying.Where(now); float part = (float)Math.Max(0, Math.Min(1, at / now.Len)); progress = new RectangleF(tx, y + Px(48), tw, Px(16)); Color bar = Theme.Mix(warm, Color.White, 0.25f);
+                Card2(new RectangleF(tx, y + Px(54), tw, Px(4)), Px(2), Color.FromArgb(56, Ink), a); Card2(new RectangleF(tx, y + Px(54), Math.Max(Px(4), tw * part), Px(4)), Px(2), bar, a); using (SolidBrush b = new SolidBrush(A(a, bar))) G.FillEllipse(b, tx + tw * part - Px(5), y + Px(51), Px(10), Px(10));
+                Str(Record.Clock(at), tx - Px(1), ky, Px(44), key, 11, FontStyle.Regular, A(a, dim), StringAlignment.Near); Str(Record.Clock(now.Len), right - Px(44), ky, Px(46), key, 11, FontStyle.Regular, A(a, dim), StringAlignment.Far);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                RectangleF k = buttons[i] = new RectangleF(tx + tw / 2 - key / 2 + (i - 1) * Px(46), ky, key, key); float cx = k.X + key / 2, cy = k.Y + key / 2, q = key * 0.19f;
+                if (i != 1) { if (hot == i) Card2(k, key / 2, Color.FromArgb(40, Ink), a); Glyph(i, k, A(a, Ink)); continue; }
+                Card2(hot == 1 ? RectangleF.Inflate(k, Px(1.5f), Px(1.5f)) : k, key, Ink, a); Color dark = Light ? Color.White : Color.FromArgb(18, 18, 26);
+                using (SolidBrush b = new SolidBrush(A(a, dark))) if (now != null && now.Playing) { G.FillRectangle(b, cx - q * 0.95f, cy - q, q * 0.65f, q * 2); G.FillRectangle(b, cx + q * 0.30f, cy - q, q * 0.65f, q * 2); } else Tri(b, cx, cy, key * 0.24f, 1);
+            }
+            return y + h;
+        }
+        // The main colour of a cover, worked out once for each.
+        Bitmap toneOf; Color tone;
+        Color Tone(Bitmap art, Color other)
+        {
+            if (art == toneOf) return tone; toneOf = art;
+            try { lock (art) using (Bitmap one = new Bitmap(art, 6, 6)) { float best = -1; for (int i = 0; i < 36; i++) { Color c = one.GetPixel(i % 6, i / 6); float k = c.GetSaturation() * (1 - Math.Abs(c.GetBrightness() - 0.5f)); if (k > best) { best = k; tone = c; } } } } catch { tone = other; }
+            return tone;
+        }
+
+        static readonly int[] Wide4 = { 0, 1, 5, 7 }, Small4 = { 2, 3, 4, 6 };
+        float QuickCards(bool draw, float a, float x, float y, float w, Color acc)
+        {
+            float g = Px(8), half = (w - g) / 2, th = Px(52); bool darkInk = acc.GetBrightness() > 0.55f; Color onAcc = darkInk ? Color.FromArgb(14, 16, 26) : Color.White;
+            if (Settings.NotchSwitches)
+            {
+                for (int k = 0; draw && k < 4; k++)             // wide ones: a round picture, a name and how it is
+                {
+                    int i = Wide4[k], st = Switches.State(i); bool lit = st == 1; RectangleF t = tiles[i] = new RectangleF(x + k % 2 * (half + g), y + k / 2 * (th + g), half, th);
+                    Card2(t, Px(15), lit ? Color.FromArgb(hotTile == i ? 128 : 96, acc) : Color.FromArgb(hotTile == i ? 54 : 26, Ink), a);
+                    RectangleF o = new RectangleF(t.X + Px(9), t.Y + (th - Px(34)) / 2, Px(34), Px(34)); Card2(o, Px(17), lit ? acc : Color.FromArgb(40, Ink), a);
+                    Switches.Icon(G, i, RectangleF.Inflate(o, -Px(8), -Px(8)), A(a * (st < 0 ? 0.45f : 1), lit ? onAcc : Ink), st, Dpi);
+                    string name = Switches.Names[i], say = Switches.Label(i); if (say == name) say = st < 0 ? "Not here" : lit ? "On" : "Off"; if (i == 1 && lit && Switches.BtName != "" && Switches.BtBattery >= 0) name += "  " + Switches.BtBattery + "%";
+                    float tx = o.Right + Px(9), tw = t.Right - tx - Px(i < 2 ? 22 : 8); Str(name, tx, t.Y + Px(9), tw, Px(17), 12.5f, FontStyle.Bold, A(a, Ink), StringAlignment.Near); Str(say, tx, t.Y + Px(26), tw, Px(16), 11, FontStyle.Regular, A(a, Soft), StringAlignment.Near);
+                    if (i < 2) using (Pen n = new Pen(A(a, Soft), Px(1.5f))) { n.StartCap = n.EndCap = LineCap.Round; n.LineJoin = LineJoin.Round; float cx = t.Right - Px(16), cy = t.Y + th / 2; G.DrawLines(n, new PointF[] { new PointF(cx, cy - Px(4)), new PointF(cx + Px(4), cy), new PointF(cx, cy + Px(4)) }); }
+                }
+                y += (th + g) * 2 + Px(2);
+            }
+            float sh = Px(36);
+            for (int i = 0; i < 2; i++)                         // two thick sliders
+            {
+                float val = i == 0 ? Brightness.Level : volume; RectangleF t = new RectangleF(x, y + i * (sh + g), w, sh); if (!draw) continue; sliders[i] = t;
+                Card2(t, sh / 2, Color.FromArgb(34, Ink), a); RectangleF gl = new RectangleF(t.X + Px(8), t.Y + (sh - Px(24)) / 2, Px(24), Px(24));
+                if (val >= 0) { RectangleF f = t; f.Width = Math.Max(sh, t.Width * val); Card2(f, sh / 2, acc, a); }
+                Glyph(i == 0 ? 8 : 9, gl, A(a * (val < 0 ? 0.4f : 1), val < 0 ? Ink : onAcc)); if (val >= 0) Str((int)Math.Round(val * 100) + "%", t.X, t.Y, t.Width - Px(14), sh, 11.5f, FontStyle.Bold, A(a, val > 0.93f ? onAcc : Ink), StringAlignment.Far);
+            }
+            y += (sh + g) * 2 + Px(2);
+            if (Settings.NotchSwitches)
+            {
+                float tw = (w - g * 3) / 4, h = Px(56);
+                for (int k = 0; draw && k < 4; k++)
+                {
+                    int i = Small4[k], st = Switches.State(i); bool lit = st == 1; RectangleF t = tiles[i] = new RectangleF(x + k * (tw + g), y, tw, h); Color ink = lit ? onAcc : st < 0 ? Color.FromArgb(110, Ink) : Ink;
+                    Card2(t, Px(15), lit ? (hotTile == i ? Theme.Mix(acc, Color.White, 0.18f) : acc) : Color.FromArgb(hotTile == i ? 54 : 26, Ink), a); Switches.Icon(G, i, new RectangleF(t.X + (tw - Px(20)) / 2, t.Y + Px(9), Px(20), Px(20)), A(a, ink), st, Dpi);
+                    Str(Switches.Label(i), t.X + Px(3), t.Y + Px(33), tw - Px(6), Px(17), 11, FontStyle.Regular, A(a, ink), StringAlignment.Center);
+                }
+                y += h + g + Px(4);
+            }
+            return y;
+        }
+
         // Draws everything, or with draw = false only measures how tall it is.
         float Lay(bool draw, float a)
         {
             bool v = side != 0;
             Color acc = Theme.Current.Accent, second = Theme.Second(acc), dim = Soft;
-            float x = v ? (side == 1 ? Px(20) : Px(28)) : Px(32), w = W - (v ? Px(48) : Px(64)), y = v ? Px(16) : Px(12);
+            bool isle = Settings.Isle && !v;
+            float x = v ? (side == 1 ? Px(20) : Px(28)) : Px(32), w = W - (v ? Px(48) : Px(64)), y = v ? Px(16) : Px(12); if (isle) { x = Px(24); w = W - Px(48); y = Px(14); }
 
             if (draw)
             {
@@ -2847,14 +3263,22 @@ namespace SKDock
                 string sub = done ? "Click to stop the sound" : Counting && page != 4 ? (!focusing ? "Stopwatch" : paused ? "Timer paused" : "Timer") : spent < 60 || page == 3 ? DateTime.Now.ToString(v ? "ddd, d MMMM" : "dddd, d MMMM") : DateTime.Now.ToString("ddd d MMM") + "  \u00B7  " + ScreenTime.Say(spent) + " on screen";
                 string tip = hotPower >= 0 ? (hotPower == 4 ? "Back" : armed == hotPower ? "Press again to " + Power.Names[hotPower].ToLower() : Power.Names[hotPower]) : hot >= 0 ? Tips[hot] : hotTile >= 0 ? Switches.Names[hotTile] + (hotTile < 2 ? ": show details" : "") : sub;
                 float tw = v ? w : w * 0.6f;
+                if (isle)                                       // a greeting on the left, the time on the right
+                {
+                    Str(Greeting.Now(DateTime.Now.Hour), x - Px(2), y, w * 0.64f, Px(26), 17.5f, FontStyle.Bold, A(a, Ink), StringAlignment.Near); Str(tip, x - Px(2), y + Px(26), w * 0.70f, Px(18), 12, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+                    Str(big, x + w * 0.45f, y + Px(2), w * 0.55f + Px(3), Px(40), done ? 20 : 29, FontStyle.Bold, A(a, Counting && page != 4 || done ? acc : Ink), StringAlignment.Far);
+                }
+                else
+                {
                 Str(big, x - Px(4), y, tw + Px(8), Px(48), done ? 30 : 40, FontStyle.Bold, A(a, Counting && page != 4 || done ? acc : Ink), StringAlignment.Near);
                 Str(tip, x - Px(2), y + Px(50), tw + Px(4), Px(22), 13, FontStyle.Regular, A(a, dim), StringAlignment.Near);
                 float bx = v ? x : W - Px(32) - Px(138), by = v ? y + Px(82) : y + Px(4), len = v ? w - Px(78) : Px(60);
                 Bar("CPU", Stats.Cpu, bx, by, a, Color.FromArgb(255, 122, 92), len);
                 Bar("RAM", Stats.Ram, bx, by + Px(24), a, Color.FromArgb(94, 206, 255), len);
                 if (Stats.Battery >= 0) Bar(Stats.Charging ? "CHG" : "BAT", Stats.Battery, bx, by + Px(48), a, BatteryColor(), len);
+                }
             }
-            y += v ? Px(82) + (Stats.Battery >= 0 ? Px(78) : Px(54)) : Px(86);
+            y += v ? Px(82) + (Stats.Battery >= 0 ? Px(78) : Px(54)) : isle ? Px(56) : Px(86);
 
             if (draw && page > 0)
             {
@@ -2868,6 +3292,7 @@ namespace SKDock
 
             // song, with the three controls right beside its name
             Song now = seen;
+            if (isle) y = SongCard(draw, a, x, y, w, now, acc, dim); else {
             float key = Px(34), kg = Px(5), keysW = key * 3 + kg * 2, aw = Settings.NotchMusic == 1 ? Px(66) : Px(50), up = (aw - Px(50)) / 2;
             if (draw)
             {
@@ -2909,6 +3334,7 @@ namespace SKDock
                 }
                 y += Px(28);
             }
+            }
             if (wordsOn) { if (draw) { if (Lyrics.Has) Str(sung == "" ? "\u266A" : sung, x, y + Px(2), w, Px(22), 13.5f, FontStyle.Bold, A(a, Ink), StringAlignment.Center); else Str(Lyrics.State, x, y + Px(2), w, Px(22), 12, FontStyle.Regular, A(a, dim), StringAlignment.Center); } y += Px(24); }
             if (graphOn)
             {
@@ -2917,6 +3343,9 @@ namespace SKDock
             }
             y += Px(14);
 
+            if (isle) y = QuickCards(draw, a, x, y, w, acc);
+            else
+            {
             float half = v ? w : (w - Px(20)) / 2;
             for (int i = 0; i < 2; i++)
             {
@@ -2956,6 +3385,7 @@ namespace SKDock
                     Str(Switches.Label(i), t.X + Px(4), t.Y + Px(31), tw2 - Px(8), Px(18), 11, FontStyle.Regular, A(a, ink), StringAlignment.Center);
                 }
                 y += (8 / per) * (th2 + tg) + Px(6);
+            }
             }
 
             if (draw) nightBar = RectangleF.Empty;
@@ -3263,7 +3693,7 @@ namespace SKDock
             if (open >= 0.9f)
             {
                 for (int i = 0; i < 2; i++)
-                    if (RectangleF.Inflate(sliders[i], Px(8), Px(12)).Contains(at)) { drag = i; Slide(e.X); return; }
+                    if (RectangleF.Inflate(sliders[i], Settings.Isle && side == 0 ? 0 : Px(8), Settings.Isle && side == 0 ? Px(3) : Px(12)).Contains(at)) { drag = i; Slide(e.X); return; }
                 if (Settings.NightOn && Settings.NotchSwitches && page == 0 && nightBar.Width > 0 && RectangleF.Inflate(nightBar, Px(8), Px(10)).Contains(at)) { drag = 3; Slide(e.X); return; }
                 if (Settings.PhoneOn && page == 0 && PhoneLink.Vol >= 0 && PhoneLink.State >= 2 && RectangleF.Inflate(phoneVol, Px(8), Px(8)).Contains(at)) { drag = 2; Slide(e.X); return; }
                 if (RectangleF.Inflate(progress, Px(3), Px(4)).Contains(at)) return;
@@ -3943,6 +4373,92 @@ namespace SKDock
         }
     }
 
+    // Today, the next hours and the next days.
+    class WeatherPanel : DockPanel
+    {
+        RectangleF city, web; Weather.Report had;
+        public WeatherPanel(Rectangle at) : base(at, "SKDock Weather", 606) { }
+        protected override void Beat2() { if (had != Weather.Now) Invalidate(); }
+        void Box(Graphics g, RectangleF r, string big, string small)
+        {
+            using (GraphicsPath p = GlassWindow.Round(r, P(14))) using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 255, 255, 255))) g.FillPath(b, p);
+            Str(g, big, new RectangleF(r.X, r.Y + P(6), r.Width, P(22)), 15, FontStyle.Bold, Color.White, StringAlignment.Center); Str(g, small, new RectangleF(r.X, r.Y + P(28), r.Width, P(16)), 11, FontStyle.Regular, Color.FromArgb(186, 192, 208), StringAlignment.Center);
+        }
+        protected override void Paint2(Graphics g)
+        {
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(186, 192, 208), wet = Color.FromArgb(110, 186, 255); float m = P(16), w = Width - m * 2; Weather.Report r = had = Weather.Now;
+            float half = (w - P(8)) / 2; city = new RectangleF(m, Height - P(46), half, P(34)); web = new RectangleF(m + half + P(8), Height - P(46), half, P(34)); Pill(g, city, "Change city");
+            using (GraphicsPath p = GlassWindow.Round(web, web.Height / 2)) using (SolidBrush b = new SolidBrush(web.Contains(Mouse2) ? Theme.Mix(acc, Color.White, 0.2f) : acc)) g.FillPath(b, p); Str(g, "Full forecast", web, 12.5f, FontStyle.Bold, acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Color.White, StringAlignment.Center);
+            if (r == null) { Str(g, Weather.Problem == "" ? "Getting the weather..." : Weather.Problem, new RectangleF(m, P(20), w, Height - P(90)), 15, FontStyle.Regular, dim, StringAlignment.Center); return; }
+            Weather.Icon(g, r.Code, r.Day, new RectangleF(m + P(2), P(16), P(74), P(74)));
+            Str(g, r.Temp + "\u00B0", new RectangleF(m + P(84), P(12), P(110), P(56)), 42, FontStyle.Bold, Color.White, StringAlignment.Near); Str(g, Weather.Words(r.Code), new RectangleF(m + P(86), P(66), P(130), P(22)), 13.5f, FontStyle.Bold, Color.White, StringAlignment.Near);
+            float rx = m + w * 0.52f, rw = w * 0.48f - P(4); Str(g, r.Place, new RectangleF(rx, P(18), rw, P(22)), 14.5f, FontStyle.Bold, Color.White, StringAlignment.Far); Str(g, "Feels like " + r.Feels + "\u00B0", new RectangleF(rx, P(42), rw, P(20)), 12, FontStyle.Regular, dim, StringAlignment.Far); Str(g, "High " + r.Hi + "\u00B0   Low " + r.Lo + "\u00B0", new RectangleF(rx, P(66), rw, P(22)), 12, FontStyle.Regular, dim, StringAlignment.Far);
+            float y = P(102), bw = (w - P(16)) / 3; Box(g, new RectangleF(m, y, bw, P(50)), r.Rain < 0 ? "-" : r.Rain + "%", "Rain today"); Box(g, new RectangleF(m + bw + P(8), y, bw, P(50)), r.Damp < 0 ? "-" : r.Damp + "%", "Humidity"); Box(g, new RectangleF(m + (bw + P(8)) * 2, y, bw, P(50)), r.Wind < 0 ? "-" : r.Wind + " km/h", "Wind"); y += P(60);
+
+            RectangleF hb = new RectangleF(m, y, w, P(108)); using (GraphicsPath p = GlassWindow.Round(hb, P(14))) using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 255, 255, 255))) g.FillPath(b, p);
+            int n = Math.Min(7, r.Hours.Count); float cw = (w - P(12)) / Math.Max(1, n);
+            for (int i = 0; i < n; i++)
+            {
+                Weather.Hour o = r.Hours[i]; float x = m + P(6) + i * cw; Str(g, o.Name, new RectangleF(x, y + P(8), cw, P(16)), 11, i == 0 ? FontStyle.Bold : FontStyle.Regular, i == 0 ? Color.White : dim, StringAlignment.Center); Weather.Icon(g, o.Code, o.Day, new RectangleF(x + (cw - P(26)) / 2, y + P(28), P(26), P(26)));
+                Str(g, o.Temp + "\u00B0", new RectangleF(x, y + P(60), cw, P(20)), 13.5f, FontStyle.Bold, Color.White, StringAlignment.Center); if (o.Rain > 0) Str(g, o.Rain + "%", new RectangleF(x, y + P(82), cw, P(16)), 10.5f, FontStyle.Regular, wet, StringAlignment.Center);
+            }
+            y += P(118); int lo = 99, hi = -99; foreach (Weather.Daily d in r.Days) { lo = Math.Min(lo, d.Lo); hi = Math.Max(hi, d.Hi); } float end = Height - P(46) - (r.Up != "" ? P(34) : P(10)), rh = Math.Min(P(38), (end - y) / Math.Max(1, r.Days.Count));
+            foreach (Weather.Daily d in r.Days)
+            {
+                Str(g, d.Name, new RectangleF(m + P(4), y, P(54), rh), 12.5f, d.Name == "Today" ? FontStyle.Bold : FontStyle.Regular, Color.White, StringAlignment.Near); Weather.Icon(g, d.Code, true, new RectangleF(m + P(58), y + (rh - P(24)) / 2, P(24), P(24))); if (d.Rain > 0) Str(g, d.Rain + "%", new RectangleF(m + P(86), y, P(40), rh), 11, FontStyle.Regular, wet, StringAlignment.Near);
+                float bx = m + P(166), bl = w - P(166) - P(42), k = Math.Max(1, hi - lo); Str(g, d.Lo + "\u00B0", new RectangleF(m + P(122), y, P(38), rh), 12, FontStyle.Regular, dim, StringAlignment.Far); Str(g, d.Hi + "\u00B0", new RectangleF(m + w - P(40), y, P(38), rh), 12.5f, FontStyle.Bold, Color.White, StringAlignment.Far);
+                RectangleF t = new RectangleF(bx, y + rh / 2 - P(2.5f), bl, P(5)), f = new RectangleF(bx + bl * (d.Lo - lo) / k, t.Y, Math.Max(P(8), bl * (d.Hi - d.Lo) / k), t.Height);
+                using (GraphicsPath p = GlassWindow.Round(t, P(3))) using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 255, 255, 255))) g.FillPath(b, p);
+                using (GraphicsPath p = GlassWindow.Round(f, P(3))) using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(t, 2, 2), Color.FromArgb(104, 190, 255), Color.FromArgb(255, 170, 74), 0f)) g.FillPath(b, p); y += rh;
+            }
+            if (r.Up != "") Str(g, "Sunrise " + r.Up + "    \u00B7    Sunset " + r.Down, new RectangleF(m, Height - P(76), w, P(22)), 12, FontStyle.Regular, dim, StringAlignment.Center);
+        }
+        protected override void Click2(Point p)
+        {
+            if (city.Contains(p)) { Shut(); App.Me.Later(new Action(Ask.City)); return; }
+            if (web.Contains(p)) { string at = Weather.Now == null ? Settings.WeatherCity : Weather.Now.Place; string[] by = { "https://www.google.com/search?q=", "https://www.bing.com/search?q=", "https://duckduckgo.com/?q=" }; Shell.OpenSoon(by[Settings.SearchWith] + Uri.EscapeDataString("weather " + at)); Shut(); }
+        }
+    }
+
+    // The last thirty days on GitHub, as a small calendar.
+    class GitPanel : DockPanel
+    {
+        RectangleF site, name; readonly RectangleF[] cell = new RectangleF[30]; int over = -1; int[][] had;
+        public GitPanel(Rectangle at) : base(at, "SKDock GitHub", 474) { }
+        protected override void Beat2() { if (had != GitHub.Month) Invalidate(); }
+        static string Many(int n) { return n == 0 ? "Nothing" : n == 1 ? "1 contribution" : n.ToString("N0", CultureInfo.InvariantCulture) + " contributions"; }
+        void Box(Graphics g, RectangleF r, string big, string small)
+        {
+            using (GraphicsPath p = GlassWindow.Round(r, P(14))) using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 255, 255, 255))) g.FillPath(b, p);
+            Str(g, big, new RectangleF(r.X, r.Y + P(7), r.Width, P(24)), 18, FontStyle.Bold, Color.White, StringAlignment.Center); Str(g, small, new RectangleF(r.X, r.Y + P(31), r.Width, P(16)), 11, FontStyle.Regular, Color.FromArgb(186, 192, 208), StringAlignment.Center);
+        }
+        protected override void Paint2(Graphics g)
+        {
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(186, 192, 208); float m = P(16), w = Width - m * 2; int[][] d = had = GitHub.Month; DateTime from = DateTime.Today.AddDays(-29);
+            Str(g, Settings.GitName, new RectangleF(m + P(4), P(12), w * 0.62f, P(32)), 17, FontStyle.Bold, Color.White, StringAlignment.Near); Str(g, "Last 30 days", new RectangleF(m, P(12), w - P(4), P(32)), 12.5f, FontStyle.Regular, dim, StringAlignment.Far);
+            float half = (w - P(8)) / 2; name = new RectangleF(m, Height - P(46), half, P(34)); site = new RectangleF(m + half + P(8), Height - P(46), half, P(34)); Pill(g, name, "Change username");
+            using (GraphicsPath p = GlassWindow.Round(site, site.Height / 2)) using (SolidBrush b = new SolidBrush(site.Contains(Mouse2) ? Theme.Mix(acc, Color.White, 0.2f) : acc)) g.FillPath(b, p); Str(g, "Open GitHub", site, 12.5f, FontStyle.Bold, acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Color.White, StringAlignment.Center);
+            if (d == null) { Str(g, GitHub.Problem == "" ? "Loading..." : GitHub.Problem, new RectangleF(m, P(60), w, Height - P(130)), 15, FontStyle.Regular, dim, StringAlignment.Center); return; }
+            int all = 0, best = 0, run = 0; for (int i = 0; i < 30; i++) { all += d[i][0]; if (d[i][0] > d[best][0]) best = i; }
+            for (int i = d[29][0] > 0 ? 29 : 28; i >= 0 && d[i][0] > 0; i--) run++;      // today may still be empty
+            float bw = (w - P(16)) / 3; Box(g, new RectangleF(m, P(52), bw, P(54)), all.ToString("N0", CultureInfo.InvariantCulture), "in 30 days"); Box(g, new RectangleF(m + bw + P(8), P(52), bw, P(54)), run + (run >= 29 ? "+" : ""), run == 1 ? "day in a row" : "days in a row"); Box(g, new RectangleF(m + (bw + P(8)) * 2, P(52), bw, P(54)), d[best][0].ToString("N0", CultureInfo.InvariantCulture), d[best][0] == 0 ? "best day" : "best, " + from.AddDays(best).ToString("d MMM"));
+            int lead = ((int)from.DayOfWeek + 6) % 7, rows = (lead + 30 + 6) / 7; float gap = P(6), cw = (w - gap * 6) / 7, top = P(138), ch = Math.Min(P(38), (Height - P(46) - P(36) - top - gap * (rows - 1)) / rows);
+            string[] wd = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }; for (int i = 0; i < 7; i++) Str(g, wd[i], new RectangleF(m + i * (cw + gap), P(114), cw, P(20)), 11, FontStyle.Regular, dim, StringAlignment.Center);
+            for (int i = 0; i < 30; i++)
+            {
+                int k = lead + i, lv = Math.Max(0, Math.Min(4, d[i][1])); RectangleF q = cell[i] = new RectangleF(m + k % 7 * (cw + gap), top + k / 7 * (ch + gap), cw, ch); Color fill = lv == 0 ? Color.FromArgb(22, 255, 255, 255) : Color.FromArgb(new int[] { 0, 84, 132, 190, 255 }[lv], acc);
+                using (GraphicsPath p = GlassWindow.Round(q, P(10))) { using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p); if (i == over || i == 29) using (Pen n = new Pen(Color.FromArgb(i == over ? 255 : 120, 255, 255, 255), Math.Max(1, D * 1.3f))) g.DrawPath(n, p); }
+                Str(g, from.AddDays(i).Day.ToString(), q, 12.5f, lv > 0 ? FontStyle.Bold : FontStyle.Regular, lv == 0 ? Color.FromArgb(150, 255, 255, 255) : lv >= 3 && acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Color.White, StringAlignment.Center);
+            }
+            int s = over < 0 ? 29 : over; Str(g, Many(d[s][0]) + (s == 29 ? " today" : " on " + from.AddDays(s).ToString("dddd, d MMMM")), new RectangleF(m, Height - P(78), w, P(24)), 12.5f, FontStyle.Regular, dim, StringAlignment.Center);
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e); int o = -1; for (int i = 0; i < 30; i++) if (cell[i].Contains(e.Location)) o = i; if (o != over) { over = o; Invalidate(); }
+        }
+        protected override void Click2(Point p) { if (site.Contains(p)) { Shell.OpenSoon("https://github.com/" + Settings.GitName); Shut(); } else if (name.Contains(p)) { Shut(); App.Me.Later(new Action(Ask.GitHub2)); } }
+    }
+
     class QuietPanel : DockPanel
     {
         List<Quiet> show; bool loading = true; Quiet sure; int sureAt; RectangleF foot; int beats;
@@ -4055,11 +4571,48 @@ namespace SKDock
         public static double Num(string s) { double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0; }
     }
 
+    // ---------------------------------------------------------------- GitHub: the last seven days of the public activity calendar on a profile. No sign-in.
+    static class GitHub
+    {
+        public static volatile int[][] Days; public static volatile string Problem = "";       // seven pairs, oldest first: how many, and how strong (0 to 4)
+        public static volatile int[][] Month;                 // the same for the last thirty days
+        static int next = Environment.TickCount, busy;
+        public static void Again() { Days = Month = null; Problem = ""; next = Environment.TickCount; }
+        public static void Tick()
+        {
+            if (Settings.GitName == "" || Environment.TickCount - next < 0 || Interlocked.CompareExchange(ref busy, 1, 0) != 0) return;
+            string who = Settings.GitName; next = Environment.TickCount + 15 * 60000;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { int[][] d = Read(Online.Get("https://github.com/users/" + who + "/contributions"), DateTime.Today, 30); if (who == Settings.GitName) { if (d == null) { Problem = "No activity shown"; } else { int[][] w = new int[7][]; Array.Copy(d, 23, w, 0, 7); Month = d; Days = w; Problem = ""; } } }
+                catch (WebException e)
+                {
+                    HttpWebResponse a = e.Response as HttpWebResponse; bool none = a != null && (int)a.StatusCode == 404;
+                    if (who == Settings.GitName) { Problem = none ? "Name not found" : "No connection"; if (!none) next = Environment.TickCount + 60000; } else next = Environment.TickCount;
+                }
+                catch (Exception e) { Program.Log(e); Problem = "Could not read it"; next = Environment.TickCount + 60000; }
+                finally { busy = 0; }
+            });
+        }
+        static string Part(string tag, string name) { Match m = Regex.Match(tag, "\\b" + name + "=\"([^\"]*)\""); return m.Success ? m.Groups[1].Value : ""; }
+        public static int[][] Read(string page, DateTime today, int count)
+        {
+            Dictionary<string, int> many = new Dictionary<string, int>();
+            foreach (Match m in Regex.Matches(page, "<tool-tip\\b([^>]*)>\\s*([0-9,]+|No)\\s+contribution")) { int n; int.TryParse(m.Groups[2].Value.Replace(",", ""), out n); many[Part(m.Groups[1].Value, "for")] = n; }
+            Dictionary<string, int[]> day = new Dictionary<string, int[]>();
+            foreach (Match m in Regex.Matches(page, "<td\\b[^>]*data-date=[^>]*>")) { int lv, n; int.TryParse(Part(m.Value, "data-level"), out lv); many.TryGetValue(Part(m.Value, "id"), out n); day[Part(m.Value, "data-date")] = new int[] { n, lv }; }
+            if (day.Count == 0) return null; int[][] r = new int[count][];
+            for (int i = 0; i < count; i++) { int[] v; r[i] = day.TryGetValue(today.AddDays(i - count + 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), out v) ? v : new int[2]; }
+            return r;
+        }
+    }
+
     static class Weather
     {
         const string Geo = "https://geocoding-api.open-meteo.com/v1/search", Api = "https://api.open-meteo.com/v1/forecast";
-        public class Hour { public string Name; public int Temp, Code; public bool Day; }
-        public class Report { public int Temp, Code, Hi, Lo; public bool Day; public string Place; public List<Hour> Hours = new List<Hour>(); }
+        public class Hour { public string Name; public int Temp, Code, Rain = -1; public bool Day; }
+        public class Daily { public string Name; public int Hi, Lo, Code, Rain = -1; }
+        public class Report { public int Temp, Code, Hi, Lo; public bool Day; public string Place; public List<Hour> Hours = new List<Hour>(); public int Feels, Damp = -1, Wind = -1, Rain = -1; public string Up = "", Down = ""; public List<Daily> Days = new List<Daily>(); }
         public static volatile Report Now; public static volatile string Problem = "";
         static int next = Environment.TickCount, busy; static string had = "";
 
@@ -4083,20 +4636,33 @@ namespace SKDock
                         if (Settings.WeatherCity == city) { Settings.WeatherSpot = spot; Settings.Save(); }
                     }
                     string[] s = spot.Split('|');
-                    string j = Online.Get(Api + "?latitude=" + s[1] + "&longitude=" + s[2] + "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2" + (Settings.WeatherF ? "&temperature_unit=fahrenheit" : ""));
+                    string j = Online.Get(Api + "?latitude=" + s[1] + "&longitude=" + s[2] + "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=6" + (Settings.WeatherF ? "&temperature_unit=fahrenheit" : ""));
                     int c = j.IndexOf("\"current\":"), h = j.IndexOf("\"hourly\":"), d = j.IndexOf("\"daily\":");
                     if (c < 0 || h < 0 || d < 0) throw new InvalidDataException("weather answer");
                     Report r = new Report(); r.Place = s[3];
                     r.Temp = (int)Math.Round(Online.Number(j, "temperature_2m", c)); r.Code = (int)Online.Number(j, "weather_code", c); r.Day = Online.Number(j, "is_day", c) != 0;
                     r.Hi = (int)Math.Round(Online.Num(Online.List(j, "temperature_2m_max", d)[0])); r.Lo = (int)Math.Round(Online.Num(Online.List(j, "temperature_2m_min", d)[0]));
+                    try                                         // the extras for the details panel
+                    {
+                        double f = Online.Number(j, "apparent_temperature", c), hu = Online.Number(j, "relative_humidity_2m", c), wi = Online.Number(j, "wind_speed_10m", c); r.Feels = double.IsNaN(f) ? r.Temp : (int)Math.Round(f); if (!double.IsNaN(hu)) r.Damp = (int)Math.Round(hu); if (!double.IsNaN(wi)) r.Wind = (int)Math.Round(wi);
+                        string[] dt = Online.List(j, "time", d), hi = Online.List(j, "temperature_2m_max", d), lo2 = Online.List(j, "temperature_2m_min", d), wc = Online.List(j, "weather_code", d), pr = Online.List(j, "precipitation_probability_max", d), su = Online.List(j, "sunrise", d), sd = Online.List(j, "sunset", d);
+                        for (int i = 0; i < dt.Length && i < hi.Length && i < lo2.Length && i < wc.Length; i++)
+                        {
+                            Daily o = new Daily(); DateTime t; DateTime.TryParse(dt[i], CultureInfo.InvariantCulture, DateTimeStyles.None, out t); o.Name = i == 0 ? "Today" : t.ToString("ddd", CultureInfo.InvariantCulture);
+                            o.Hi = (int)Math.Round(Online.Num(hi[i])); o.Lo = (int)Math.Round(Online.Num(lo2[i])); o.Code = (int)Online.Num(wc[i]); double q = i < pr.Length ? Online.Num(pr[i]) : double.NaN; if (!double.IsNaN(q)) o.Rain = (int)q; r.Days.Add(o);
+                        }
+                        if (r.Days.Count > 0) r.Rain = r.Days[0].Rain; DateTime a1, b1; string tf = Settings.Hours24 ? "HH:mm" : "h:mm tt";
+                        if (su.Length > 0 && DateTime.TryParse(su[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out a1)) r.Up = a1.ToString(tf, CultureInfo.InvariantCulture).ToLower(); if (sd.Length > 0 && DateTime.TryParse(sd[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out b1)) r.Down = b1.ToString(tf, CultureInfo.InvariantCulture).ToLower();
+                    }
+                    catch (Exception e) { Program.Log(e); }
                     string at = Online.Text(j, "time", c) ?? "";
-                    string[] ts = Online.List(j, "time", h), te = Online.List(j, "temperature_2m", h), co = Online.List(j, "weather_code", h), dy = Online.List(j, "is_day", h);
+                    string[] ts = Online.List(j, "time", h), te = Online.List(j, "temperature_2m", h), co = Online.List(j, "weather_code", h), dy = Online.List(j, "is_day", h), rn = Online.List(j, "precipitation_probability", h);
                     int first = 0; for (int i = 0; i < ts.Length; i++) if (string.CompareOrdinal(ts[i], at) <= 0) first = i;
-                    for (int i = first; i < ts.Length && r.Hours.Count < 5; i++)
+                    for (int i = first; i < ts.Length && r.Hours.Count < 8; i++)
                     {
                         Hour o = new Hour(); DateTime t; DateTime.TryParse(ts[i], CultureInfo.InvariantCulture, DateTimeStyles.None, out t);
-                        o.Name = i == first ? "Now" : t.ToString(Settings.Hours24 ? "HH" : "h tt", CultureInfo.InvariantCulture).ToLower(); o.Temp = (int)Math.Round(Online.Num(te[i])); o.Code = (int)Online.Num(co[i]); o.Day = i >= dy.Length || dy[i] != "0";
-                        r.Hours.Add(o);
+                        o.Name = i == first ? "Now" : t.ToString(Settings.Hours24 ? "HH" : "h tt", CultureInfo.InvariantCulture).ToLower(); o.Temp = (int)Math.Round(Online.Num(te[i])); o.Code = (int)Online.Num(co[i]); o.Day = i >= dy.Length || dy[i] != "0"; double rp = i < rn.Length ? Online.Num(rn[i]) : double.NaN; if (!double.IsNaN(rp)) o.Rain = (int)rp;
+                        if (i == first) { o.Temp = r.Temp; o.Code = r.Code; o.Day = r.Day; } r.Hours.Add(o);
                     }
                     if (Settings.WeatherCity == city) Now = r; Problem = "";
                 }
@@ -4298,6 +4864,14 @@ namespace SKDock
             f.KeyPreview = true; f.KeyDown += delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) f.Close(); };
             f.Show(); Native.SetForegroundWindow(f.Handle); t.Focus();
         }
+        public static void GitHub2()
+        {
+            For("GitHub", "Your GitHub username?", Settings.GitName, delegate(string v)
+            {
+                v = Regex.Replace(v.Trim(), "^(https?://)?(www\\.)?github\\.com/", "", RegexOptions.IgnoreCase).TrimStart('@').Split('/')[0].Trim();
+                Settings.GitName = Regex.IsMatch(v, "^[A-Za-z0-9-]{1,39}$") ? v : ""; Settings.Save(); GitHub.Again(); App.Me.Apply(true);
+            });
+        }
         public static void City() { For("Weather", "Which city?", Settings.WeatherCity, delegate(string v) { Settings.WeatherCity = v; Settings.WeatherSpot = ""; if (v != "" && !Desk.Has("weather")) Desk.Toggle("weather"); App.Me.Apply(true); }); }
     }
 
@@ -4338,7 +4912,7 @@ namespace SKDock
             Str(r.Place + "   " + r.Lo + "\u00B0 to " + r.Hi + "\u00B0", new RectangleF(x, c.Y + 101 * u, c.Width - 36 * u, 22 * u), 13 * u, FontStyle.Regular, dim, StringAlignment.Near);
             Weather.Icon(G, r.Code, r.Day, new RectangleF(c.Right - 104 * u, c.Y + 12 * u, 86 * u, 86 * u));
             float w = (c.Width - 20 * u) / 5;
-            for (int i = 0; i < r.Hours.Count; i++)
+            for (int i = 0; i < Math.Min(5, r.Hours.Count); i++)
             {
                 Weather.Hour h = r.Hours[i]; float hx = c.X + 10 * u + i * w;
                 Str(h.Name, new RectangleF(hx, c.Y + 133 * u, w, 18 * u), 11.5f * u, FontStyle.Regular, dim, StringAlignment.Center);
@@ -4571,6 +5145,7 @@ namespace SKDock
             Native.RegisterHotKey(Handle, 21, 1 | 2 | 0x4000, 0x54);                   // T: arrange windows
             Native.RegisterHotKey(Handle, 22, 1 | 2 | 0x4000, 0x5A);                   // Z: put them back
             Native.RegisterHotKey(Handle, 23, 1 | 2 | 0x4000, 0x42);                   // B: Windows taskbar for a moment
+            Native.RegisterHotKey(Handle, 33, 1 | 2 | 0x4000, 0x4C);                   // L: live wallpaper on or off
             Native.RegisterHotKey(Handle, 31, 1 | 2 | 0x4000, 0x22);                   // Page Down: next wallpaper
             Native.RegisterHotKey(Handle, 32, 1 | 2 | 0x4000, 0x21);                   // Page Up: previous
         }
@@ -7063,6 +7638,14 @@ namespace SKDock
         void Slider(string t, int min, int max, string unit, Func<int> g, Action<int> s) { Row r = Add(R.Slider, t); r.Min = min; r.Max = max; r.Unit = unit; r.Get = g; r.Set = s; }
         void Choice(string t, string[] o, Func<int> g, Action<int> s) { Row r = Add(R.Choice, t); r.Options = o; r.Get = g; r.Set = s; }
         void Colors(string t, int[] c, Func<int> g, Action<int> s) { Row r = Add(R.Colors, t); r.Swatches = c; r.Get = g; r.Set = s; }
+        bool PickVideo()
+        {
+            using (OpenFileDialog f = new OpenFileDialog())
+            {
+                f.Title = "Choose a video for the desktop"; f.Filter = "Videos|*.mp4;*.m4v;*.mov;*.wmv;*.avi;*.mkv;*.webm|All files|*.*"; try { if (Settings.LiveFile != "") f.InitialDirectory = Path.GetDirectoryName(Settings.LiveFile); } catch { }
+                if (f.ShowDialog(this) != DialogResult.OK) return false; Settings.LiveFile = f.FileName; return true;
+            }
+        }
         void Button(string t, Action s) { Row r = Add(R.Button, t); r.Set = delegate { s(); }; }
         void Note(Func<string> n) { Row r = Add(R.Note, ""); r.Note = n; }
 
@@ -7092,7 +7675,9 @@ namespace SKDock
             }
             else if (tab == 1)
             {
-                Choice("Layout", new string[] { "Classic", "Wide bar" }, delegate { return Settings.WidgetStyle; }, delegate(int v) { if (v == 1) Settings.WideBar(); else Settings.Classic(); });
+                Choice("Layout", new string[] { "Classic", "Wide bar", "Islands" }, delegate { return Settings.WidgetStyle; }, delegate(int v) { if (v == 2) { Settings.Islands(); return; } bool back = Settings.Isle && Settings.OldLook.Contains("WidgetStyle:" + v); if (Settings.Isle && Settings.OldLook != "") Settings.Before(); if (!back) { if (v == 1) Settings.WideBar(); else Settings.Classic(); } });
+                Note(delegate { return Settings.Isle ? "Separate glass pills in the colours of your wallpaper. The layout you had before comes back as you left it." : "Islands: separate glass pills in the colours of your wallpaper."; });
+                if (Settings.Isle) { Note(delegate { return "Drag anything on the dock to where you want it: between two pills it gets its own pill, on a pill it joins that one. Drag the Start button to move all the apps."; }); Button("Put the pills back in order", delegate { Settings.IsleOrder = ""; }); }
                 Choice("Dock width", new string[] { "Fit", "Full width" }, delegate { return Settings.DockWidth; }, delegate(int v) { Settings.DockWidth = v; });
                 Slider("Icon size", 28, 72, " px", delegate { return Settings.IconSize; }, delegate(int v) { Settings.IconSize = v; });
                 Slider("Space between icons", 5, 50, "%", delegate { return Settings.Spacing; }, delegate(int v) { Settings.Spacing = v; });
@@ -7138,6 +7723,8 @@ namespace SKDock
                 Slider("Card background", 0, 100, "%", delegate { return Settings.DeskSolid; }, delegate(int v) { Settings.DeskSolid = v; });
                 Button("Put all widgets back", delegate { Settings.DeskLayout = ""; });
                 Head("Weather and water");
+                Button("Your GitHub username", delegate { Ask.GitHub2(); });
+                Note(delegate { return Settings.GitName == "" ? "Shows your public activity in the dock. Only the username is needed, no password." : "GitHub: " + Settings.GitName + ". Only public activity is read, about every 15 minutes."; });
                 Button("Choose your city", delegate { Ask.City(); });
                 Note(delegate { return Settings.WeatherCity == "" ? "The weather needs a city. It comes from Open-Meteo.com." : "City: " + Settings.WeatherCity + ". Weather from Open-Meteo.com."; });
                 Choice("Temperature", new string[] { "Celsius", "Fahrenheit" }, delegate { return Settings.WeatherF ? 1 : 0; }, delegate(int v) { Settings.WeatherF = v == 1; });
@@ -7171,7 +7758,7 @@ namespace SKDock
                     Switch(App.WidgetNames[i, 1], delegate { return Settings.Has(id); }, delegate(bool v) { if (Settings.Has(id) != v) Settings.Toggle(id); });
                 }
                 Head("Style");
-                Choice("Widgets look like", new string[] { "Tiles", "Cards" }, delegate { return Settings.WidgetStyle; }, delegate(int v) { Settings.WidgetStyle = v; });
+                if (!Settings.Isle) Choice("Widgets look like", new string[] { "Tiles", "Cards" }, delegate { return Settings.WidgetStyle; }, delegate(int v) { Settings.WidgetStyle = v; });
                 Choice("Side of the apps", new string[] { "Before", "After" }, delegate { return Settings.WidgetSide; }, delegate(int v) { Settings.WidgetSide = v; });
                 Choice("Clock tile", new string[] { "Hands", "Digits" }, delegate { return Settings.ClockStyle; }, delegate(int v) { Settings.ClockStyle = v; });
                 Switch("24-hour time", delegate { return Settings.Hours24; }, delegate(bool v) { Settings.Hours24 = v; });
@@ -7183,6 +7770,7 @@ namespace SKDock
                 Switch("Glass notch", delegate { return Settings.GlassNotch; }, delegate(bool v) { Settings.GlassNotch = v; });
                 Choice("Shape", new string[] { "Attached", "Floating" }, delegate { return Settings.NotchY > 0 ? 1 : 0; }, delegate(int v) { if (v == 0) Settings.NotchY = 0; else if (Settings.NotchY == 0) Settings.NotchY = 9; });
                 Choice("Music look", new string[] { "Cover", "Record" }, delegate { return Settings.NotchMusic; }, delegate(int v) { Settings.NotchMusic = v; });
+                Switch("Lyrics on the dock's music pill", delegate { return Settings.DockLyrics; }, delegate(bool v) { Settings.DockLyrics = v; });
                 Switch("Song lyrics", delegate { return Settings.LyricsOn; }, delegate(bool v) { Settings.LyricsOn = v; });
                 Slider("Lyrics earlier or later", -50, 50, "", delegate { return Settings.LyricsShift; }, delegate(int v) { Settings.LyricsShift = v; });
                 Button("Look for the lyrics again", delegate { Lyrics.Again(); });
@@ -7229,6 +7817,16 @@ namespace SKDock
             }
             else if (tab == 7)
             {
+                Head("Live wallpaper");
+                Choice("Show", new string[] { "Off", "Video", "Snow", "Rain", "Fireflies", "Stars" }, delegate { return Settings.LiveKind; }, delegate(int v) { if (v == 1 && !File.Exists(Settings.LiveFile) && !PickVideo()) return; Settings.LiveKind = v; });
+                if (Settings.LiveKind > 1) Slider("How much", 10, 100, "%", delegate { return Settings.LiveMuch; }, delegate(int v) { Settings.LiveMuch = v; });
+                Button(Settings.LiveFile == "" ? "Choose a video" : "Choose another video", delegate { if (PickVideo()) Settings.LiveKind = 1; });
+                Note(delegate { return LiveWall.Problem != "" ? LiveWall.Problem : Settings.LiveKind == 1 ? "Playing: " + Path.GetFileName(Settings.LiveFile) + ". No sound. A video needs more memory than the others; a short Full HD one is best." : "Snow, rain, fireflies and stars move over your own wallpaper and need very little memory."; });
+                Choice("When it plays", new string[] { "Always", "By hand", "Set hours" }, delegate { return Settings.LiveWhen; }, delegate(int v) { Settings.LiveWhen = v; });
+                if (Settings.LiveWhen == 2) { Slider("From", 0, 23, ":00", delegate { return Settings.LiveFrom; }, delegate(int v) { Settings.LiveFrom = v; }); Slider("Until", 0, 23, ":00", delegate { return Settings.LiveTo; }, delegate(int v) { Settings.LiveTo = v; }); }
+                Switch("Only while the charger is in", delegate { return Settings.LiveSaves; }, delegate(bool v) { Settings.LiveSaves = v; });
+                Note(delegate { return "Ctrl + Alt + L turns it on and off at any time. While it is off your own wallpaper shows and no memory is used. It also pauses while a full-size window covers the desktop."; });
+                Head("Pictures");
                 Note(delegate { return Settings.WallFolder == "" ? "Pick a folder of pictures to switch between them. Glass and accent colours follow the picture." : "Folder: " + Settings.WallFolder; });
                 Button("Choose a folder", delegate
                 {
@@ -7241,7 +7839,6 @@ namespace SKDock
                 Button("Next wallpaper", delegate { app.Key(31); });
                 Slider("Change by itself every", 0, 120, " min", delegate { return Settings.WallMinutes; }, delegate(int v) { Settings.WallMinutes = v; });
                 Note(delegate { return "0 means never.   Ctrl + Alt + Page Down: next.   Ctrl + Alt + Page Up: previous."; });
-                Note(delegate { return "Video wallpapers are left out on purpose, because they need a lot of memory."; });
             }
             else
             {
@@ -7896,11 +8493,254 @@ namespace SKDock
     }
 
     // ---------------------------------------------------------------- Wallpaper
+    // ---------------------------------------------------------------- Live wallpaper: a window of ours between the wallpaper and the desktop icons
+    static class LiveWall
+    {
+        public static volatile string Problem = ""; static Thread thread; static volatile bool stop; static string now = ""; static int again;
+        static string Key() { return Settings.LiveKind + "|" + (Settings.LiveKind == 1 ? Settings.LiveFile : Settings.LiveMuch + Wallpaper.Stamp()) + "|" + Screen.PrimaryScreen.Bounds; }
+
+        // Turned on or off by hand, until SKDock starts again or the times below change it: 0 nothing pressed, 1 on, -1 off
+        static int hand; static bool byRule; static string rule = "";
+        public static bool Playing { get { return Settings.LiveKind > 0 && Due(); } }
+        static bool Rule()
+        {
+            if (Settings.LiveSaves && Stats.Battery >= 0 && !Stats.Charging) return false; if (Settings.LiveWhen == 0) return true; if (Settings.LiveWhen == 1) return false;
+            int h = DateTime.Now.Hour, a = Settings.LiveFrom, b = Settings.LiveTo; return a == b || (a < b ? h >= a && h < b : h >= a || h < b);
+        }
+        static bool Due()
+        {
+            bool now2 = Rule(); string k = Settings.LiveWhen + "|" + Settings.LiveFrom + "|" + Settings.LiveTo + "|" + Settings.LiveSaves + "|" + Settings.LiveKind + Settings.LiveFile; if (k != rule || now2 != byRule) { if (rule != "" && !(Settings.LiveWhen == 1 && k == rule)) hand = Settings.LiveWhen == 1 && k != rule ? 1 : 0; rule = k; byRule = now2; }      // a choice made in Settings is shown straight away
+            return hand > 0 || hand == 0 && now2;
+        }
+        public static string Toggle()
+        {
+            if (Settings.LiveKind == 0) { Settings.LiveKind = File.Exists(Settings.LiveFile) ? 1 : 5; Settings.Save(); Due(); hand = 1; Sync(); return "Live wallpaper on"; }
+            bool on = Due(); hand = on ? -1 : 1; Sync(); return on ? "Live wallpaper off" : "Live wallpaper on";
+        }
+
+        // About once a second, and after every change in Settings.
+        public static void Sync()
+        {
+            bool alive = thread != null && thread.IsAlive;
+            if (!Playing) { Problem = ""; if (alive) stop = true; now = ""; return; }
+            string k = Key(); if (k != now) again = 0;
+            if (alive) { if (k != now) stop = true; return; }
+            if (Environment.TickCount - again < 0) return; again = Environment.TickCount + 5000;      // the desktop was restarted, or it did not work: try again calmly
+            now = k; stop = false; int kind = Settings.LiveKind, much = Settings.LiveMuch; string file = Settings.LiveFile;
+            thread = new Thread(delegate() { try { new Live(kind, much, file).Run(); } catch (Exception e) { Program.Log(e); if (Problem == "") Problem = "The live wallpaper could not start"; if (again - Environment.TickCount < 60000) again = Environment.TickCount + 60000; } });
+            thread.IsBackground = true; thread.Priority = ThreadPriority.BelowNormal; thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        }
+        public static void End() { stop = true; Thread t = thread; if (t != null) t.Join(2000); }
+
+        class Dot { public float X, Y, Vx, Vy, Size, Phase, Pace; public Rectangle Old; }
+
+        class Live : NativeWindow
+        {
+            readonly int kind, much; readonly string file; int w, h, asked, frame; bool paused; float u;
+            readonly System.Windows.Forms.Timer beat = new System.Windows.Forms.Timer(); IPlayer player; bool shaped; long length;
+            IntPtr back, comp, backBmp, compBmp, old1, old2; Dot[] dots = new Dot[0]; Bitmap[] glow = new Bitmap[0]; readonly Random dice = new Random(); int shootAt; Dot shoot; int last;
+            public Live(int k, int m, string f) { kind = k; much = m; file = f; }
+
+            public void Run()
+            {
+                Rectangle s = Screen.PrimaryScreen.Bounds; w = s.Width; h = s.Height; u = h / 1080f; bool layered;
+                IntPtr under, host = Host(out under, out layered); if (host == IntPtr.Zero) { Problem = "The desktop could not be reached"; return; }
+                POINT o = new POINT(); o.X = s.X; o.Y = s.Y; MapWindowPoints(IntPtr.Zero, host, ref o, 1);
+                CreateParams c = new CreateParams(); c.Caption = "SKDock Live wallpaper"; c.Parent = host; c.X = o.X; c.Y = o.Y; c.Width = w; c.Height = h; c.Style = 0x40000000 | 0x04000000 | 0x02000000 | 0x08000000; c.ExStyle = 0x08000000 | (layered ? 0x80000 : 0);
+                CreateHandle(c); if (layered) SetLayeredWindowAttributes(Handle, 0, 255, 2);
+                try
+                {
+                    if (kind == 1) Video(); else Effect();
+                    if (under != IntPtr.Zero) SetWindowPos(Handle, under, 0, 0, 0, 0, 0x13); if (layered) { IntPtr wk = Native.FindWindowEx(host, IntPtr.Zero, "WorkerW", null); if (wk != IntPtr.Zero) SetWindowPos(wk, Handle, 0, 0, 0, 0, 0x13); }
+                    Native.ShowWindow(Handle, 8); Program.Note("live wallpaper: kind " + kind + (layered ? ", new desktop" : "")); last = Environment.TickCount;
+                    beat.Interval = kind == 1 ? 60 : 33; beat.Tick += delegate { try { Beat(); } catch (Exception e) { Program.Log(e); Problem = "The live wallpaper stopped"; again = Environment.TickCount + 60000; Application.ExitThread(); } }; beat.Start();
+                    Application.Run();
+                }
+                finally { Free(); }
+            }
+
+            // Windows keeps a layer behind the icons. Where it is depends on the Windows version.
+            static IntPtr Host(out IntPtr under, out bool layered)
+            {
+                under = IntPtr.Zero; layered = false; IntPtr prog = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Progman", null), r; if (prog == IntPtr.Zero) return prog;
+                SendMessageTimeout(prog, 0x052C, new IntPtr(0xD), new IntPtr(1), 0, 1000, out r);
+                IntPtr icons = Native.FindWindowEx(prog, IntPtr.Zero, "SHELLDLL_DefView", null);
+                if (icons != IntPtr.Zero) { under = icons; layered = Native.FindWindowEx(prog, IntPtr.Zero, "WorkerW", null) != IntPtr.Zero || (Native.GetWindowLong(prog, -20) & 0x200000) != 0; return prog; }
+                IntPtr found = IntPtr.Zero;
+                Native.EnumWindows(delegate(IntPtr t, IntPtr l) { if (Native.FindWindowEx(t, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero) return true; found = Native.FindWindowEx(IntPtr.Zero, t, "WorkerW", null); return false; }, IntPtr.Zero);
+                return found != IntPtr.Zero ? found : prog;
+            }
+
+            void Beat()
+            {
+                if (stop || !Native.IsWindow(Handle)) { beat.Stop(); Application.ExitThread(); return; }
+                if (Environment.TickCount - asked > 500) { asked = Environment.TickCount; bool p = !Desk.Seen(); if (p != paused) { paused = p; last = Environment.TickCount; beat.Interval = p ? 400 : kind == 1 ? 60 : 33; if (player != null) { if (p) player.Pause(); else player.Play(); } } }
+                if (paused) return; if (kind == 1) Loop(); else Step();
+            }
+            void Free()
+            {
+                beat.Dispose(); if (player != null) { try { player.Shutdown(); Marshal.ReleaseComObject(player); } catch { } player = null; }
+                foreach (Bitmap b in glow) b.Dispose();
+                if (back != IntPtr.Zero) { Native.SelectObject(back, old1); Native.DeleteObject(backBmp); Native.DeleteDC(back); } if (comp != IntPtr.Zero) { Native.SelectObject(comp, old2); Native.DeleteObject(compBmp); Native.DeleteDC(comp); }
+                back = comp = IntPtr.Zero; IntPtr host = GetParent(Handle); DestroyHandle(); if (host != IntPtr.Zero) RedrawWindow(host, IntPtr.Zero, IntPtr.Zero, 0x85); App.Tidy();
+            }
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == 0x14) { m.Result = new IntPtr(1); return; }
+                if (m.Msg == 0x84) { m.Result = new IntPtr(-1); return; }      // clicks belong to the desktop
+                if (m.Msg == 0x0F)
+                {
+                    PAINT p; IntPtr dc = BeginPaint(Handle, out p); if (comp != IntPtr.Zero) BitBlt(dc, 0, 0, w, h, comp, 0, 0, 0xCC0020); else if (player != null) player.UpdateVideo(); EndPaint(Handle, ref p); return;
+                }
+                base.WndProc(ref m);
+            }
+
+            // ------------------------------------------------ a video, through the player that comes with Windows
+            void Video()
+            {
+                Problem = ""; if (!File.Exists(file)) { Problem = "The video is not there any more"; throw new FileNotFoundException("live wallpaper video"); }
+                int hr; try { hr = MFPCreateMediaPlayer(file, false, 0, IntPtr.Zero, Handle, out player); } catch (DllNotFoundException) { Problem = "Windows' media player parts are missing"; throw; }
+                if (hr != 0 || player == null) { Problem = "Windows cannot play this video. Try an MP4 (H.264)"; again = Environment.TickCount + 600000; throw new InvalidOperationException("live wallpaper: video 0x" + hr.ToString("X")); }
+                player.SetMute(1); player.SetBorderColor(0); player.SetAspectRatioMode(0); player.Play();
+            }
+            void Loop()
+            {
+                if (!shaped)                                    // fill the screen and cut off what is too much
+                {
+                    Size v, a; if (player.GetNativeVideoSize(out v, out a) == 0 && v.Width > 0 && v.Height > 0)
+                    {
+                        float k = (float)w / h, q = (a.Width > 0 && a.Height > 0 ? (float)a.Width / a.Height : (float)v.Width / v.Height); FRECT f = new FRECT(); f.R = f.B = 1;
+                        if (q > k) { f.L = (1 - k / q) / 2; f.R = 1 - f.L; } else { f.T = (1 - q / k) / 2; f.B = 1 - f.T; } player.SetVideoSourceRect(ref f); player.SetAspectRatioMode(0); player.UpdateVideo(); shaped = true;
+                    }
+                }
+                Guid none = Guid.Empty; PROP v2 = new PROP(); if (length == 0 && player.GetDuration(ref none, out v2) == 0) length = v2.Value;
+                int st; if (player.GetState(out st) != 0) return; bool end = false; if (st == 2 && length > 5000000 && player.GetPosition(ref none, out v2) == 0) end = length - v2.Value < 900000;
+                if (end || st == 1 && frame > 8) { PROP z = new PROP(); z.Kind = 20; player.SetPosition(ref none, ref z); if (st != 2) player.Play(); }
+                frame++;
+            }
+
+            // ------------------------------------------------ small moving things over the wallpaper. Only the places that change are drawn.
+            void Effect()
+            {
+                Problem = ""; IntPtr dc = GetDC(IntPtr.Zero); back = Native.CreateCompatibleDC(dc); comp = Native.CreateCompatibleDC(dc); backBmp = CreateCompatibleBitmap(dc, w, h); compBmp = CreateCompatibleBitmap(dc, w, h); old1 = Native.SelectObject(back, backBmp); old2 = Native.SelectObject(comp, compBmp); ReleaseDC(IntPtr.Zero, dc);
+                using (Graphics g = Graphics.FromHdc(back))
+                {
+                    g.Clear(Color.FromArgb(14, 18, 34)); string f = Wallpaper.FilePath();
+                    if (f != null) using (FileStream fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (Image img = Image.FromStream(fs, false, false))
+                    {
+                        float k = Math.Max((float)w / img.Width, (float)h / img.Height); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+                        g.DrawImage(img, new RectangleF(0, 0, w, h), new RectangleF((img.Width - w / k) / 2, (img.Height - h / k) / 2, w / k, h / k), GraphicsUnit.Pixel);
+                    }
+                }
+                BitBlt(comp, 0, 0, w, h, back, 0, 0, 0xCC0020);
+                int n = kind == 2 ? 230 : kind == 3 ? 260 : kind == 4 ? 70 : 190; n = Math.Max(6, n * much / 100); dots = new Dot[n]; for (int i = 0; i < n; i++) dots[i] = Fresh(new Dot(), true);
+                Color c = kind == 4 ? Color.FromArgb(255, 226, 120) : Color.White; glow = new Bitmap[8]; for (int i = 0; i < 8; i++) glow[i] = Glow(c, (i + 1) / 8f, kind == 2 ? 0.45f : kind == 4 ? 0.16f : 0.28f);
+                shootAt = Environment.TickCount + 4000;
+            }
+            // A soft round light: bright in the middle, gone at the rim.
+            static Bitmap Glow(Color c, float power, float core)
+            {
+                const int z = 48; Bitmap b = new Bitmap(z, z, PixelFormat.Format32bppPArgb); BitmapData d = b.LockBits(new Rectangle(0, 0, z, z), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb); byte[] q = new byte[d.Stride * z];
+                for (int y = 0; y < z; y++) for (int x = 0; x < z; x++)
+                {
+                    float dx = (x + 0.5f - z / 2f) / (z / 2f), dy = (y + 0.5f - z / 2f) / (z / 2f), e = (float)Math.Sqrt(dx * dx + dy * dy), a = e < core ? 1 : e >= 1 ? 0 : (float)Math.Pow(1 - (e - core) / (1 - core), 2.4) * 0.75f; a *= power; int i = y * d.Stride + x * 4;
+                    q[i] = (byte)(c.B * a); q[i + 1] = (byte)(c.G * a); q[i + 2] = (byte)(c.R * a); q[i + 3] = (byte)(255 * a);
+                }
+                Marshal.Copy(q, 0, d.Scan0, q.Length); b.UnlockBits(d); return b;
+            }
+            float R(float a, float b) { return a + (float)dice.NextDouble() * (b - a); }
+            Dot Fresh(Dot d, bool any)
+            {
+                d.X = R(0, w); d.Y = any ? R(0, h) : -40 * u; d.Phase = R(0, 6.28f); d.Pace = R(0.5f, 1.4f);
+                if (kind == 2) { d.Size = R(5, 17) * u; d.Vy = (22 + d.Size / u * 5.5f) * u; d.Vx = R(-8, 14) * u; }
+                else if (kind == 3) { d.Size = R(14, 34) * u; d.Vy = (760 + d.Size / u * 22) * u; d.Vx = d.Vy * 0.10f; }
+                else if (kind == 4) { d.Y = R(h * 0.35f, h); d.Size = R(16, 34) * u; d.Vx = R(-16, 16) * u; d.Vy = R(-12, 8) * u; }
+                else { d.Y = R(0, h * 0.62f); d.Size = R(5, 13) * u; }
+                return d;
+            }
+            void Step()
+            {
+                int t = Environment.TickCount; float dt = Math.Min(0.1f, (t - last) / 1000f); last = t; float sec = (t & 0xFFFFFF) / 1000f; Rectangle all = new Rectangle(0, 0, w, h);
+                foreach (Dot d in dots) if (!d.Old.IsEmpty) BitBlt(comp, d.Old.X, d.Old.Y, d.Old.Width, d.Old.Height, back, d.Old.X, d.Old.Y, 0xCC0020);
+                Rectangle gone = shoot == null ? Rectangle.Empty : shoot.Old; if (!gone.IsEmpty) BitBlt(comp, gone.X, gone.Y, gone.Width, gone.Height, back, gone.X, gone.Y, 0xCC0020);
+                Rectangle[] was = new Rectangle[dots.Length];
+                using (Graphics g = Graphics.FromHdc(comp)) using (Pen rain = new Pen(Color.FromArgb(105, 205, 222, 255), Math.Max(1, 1.3f * u)))
+                {
+                    g.InterpolationMode = InterpolationMode.Bilinear; g.SmoothingMode = SmoothingMode.AntiAlias;
+                    for (int i = 0; i < dots.Length; i++)
+                    {
+                        Dot d = dots[i]; was[i] = d.Old; int level = 7; float x = d.X, y = d.Y;
+                        d.X += d.Vx * dt; d.Y += d.Vy * dt;
+                        if (kind == 2) { x = d.X + (float)Math.Sin(sec * d.Pace + d.Phase) * 16 * u; y = d.Y; level = 3 + (int)(d.Size / u / 17 * 4); }
+                        else if (kind == 4) { x = d.X + (float)Math.Sin(sec * d.Pace * 0.6f + d.Phase) * 46 * u; y = d.Y + (float)Math.Cos(sec * d.Pace * 0.47f + d.Phase * 1.7f) * 30 * u; level = (int)((0.5 + 0.5 * Math.Sin(sec * d.Pace * 1.6 + d.Phase)) * 8.4) - 1; }
+                        else if (kind == 5) level = 1 + (int)((0.5 + 0.5 * Math.Sin(sec * d.Pace * 1.3 + d.Phase)) * 6);
+                        else { x = d.X; y = d.Y; }
+                        if (d.Y > h + 40 * u) Fresh(d, false); if (d.X < -60 * u) d.X = w + 50 * u; else if (d.X > w + 60 * u) d.X = -50 * u; if (kind == 4 && d.Y < h * 0.25f) d.Vy = Math.Abs(d.Vy); if (kind == 4 && d.Y > h) d.Vy = -Math.Abs(d.Vy);
+                        RectangleF q = kind == 3 ? new RectangleF(x - d.Size * 0.10f, y - d.Size, d.Size * 0.10f, d.Size) : new RectangleF(x - d.Size / 2, y - d.Size / 2, d.Size, d.Size);
+                        if (level < 0) { d.Old = Rectangle.Empty; continue; } d.Old = Rectangle.Intersect(all, Rectangle.Inflate(Rectangle.Ceiling(q), 3, 3)); if (d.Old.Width <= 0 || d.Old.Height <= 0) { d.Old = Rectangle.Empty; continue; }
+                        if (kind == 3) g.DrawLine(rain, q.Left, q.Top, q.Right, q.Bottom); else g.DrawImage(glow[Math.Min(7, level)], q);
+                    }
+                    if (kind == 5) Shooting(g, t, dt, all);
+                }
+                IntPtr dc = GetDC(Handle);
+                for (int i = 0; i < dots.Length; i++)
+                {
+                    Rectangle a = was[i], b = dots[i].Old, c = a.IsEmpty ? b : b.IsEmpty ? a : Rectangle.Union(a, b);
+                    if (!a.IsEmpty && !b.IsEmpty && !a.IntersectsWith(b)) { BitBlt(dc, a.X, a.Y, a.Width, a.Height, comp, a.X, a.Y, 0xCC0020); c = b; }
+                    if (!c.IsEmpty) BitBlt(dc, c.X, c.Y, c.Width, c.Height, comp, c.X, c.Y, 0xCC0020);
+                }
+                if (!gone.IsEmpty) BitBlt(dc, gone.X, gone.Y, gone.Width, gone.Height, comp, gone.X, gone.Y, 0xCC0020); if (shoot != null && !shoot.Old.IsEmpty) BitBlt(dc, shoot.Old.X, shoot.Old.Y, shoot.Old.Width, shoot.Old.Height, comp, shoot.Old.X, shoot.Old.Y, 0xCC0020);
+                ReleaseDC(Handle, dc);
+            }
+            // Now and then a shooting star.
+            void Shooting(Graphics g, int t, float dt, Rectangle all)
+            {
+                if (shoot == null) { if (t - shootAt < 0) return; shoot = new Dot(); shoot.X = R(w * 0.2f, w * 0.95f); shoot.Y = R(0, h * 0.25f); shoot.Vx = -R(620, 900) * u; shoot.Vy = R(260, 420) * u; }
+                shoot.Phase += dt / 0.9f; shoot.X += shoot.Vx * dt; shoot.Y += shoot.Vy * dt; if (shoot.Phase >= 1) { shoot = null; shootAt = t + dice.Next(6000, 15000); return; }
+                PointF a = new PointF(shoot.X, shoot.Y), b = new PointF(shoot.X - shoot.Vx * 0.20f, shoot.Y - shoot.Vy * 0.20f); int al = (int)(230 * Math.Sin(shoot.Phase * Math.PI));
+                RectangleF q = RectangleF.FromLTRB(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)); shoot.Old = Rectangle.Intersect(all, Rectangle.Inflate(Rectangle.Ceiling(q), 4, 4)); if (shoot.Old.Width <= 0 || shoot.Old.Height <= 0) { shoot.Old = Rectangle.Empty; return; }
+                using (LinearGradientBrush l = new LinearGradientBrush(a, b, Color.FromArgb(al, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) { l.WrapMode = WrapMode.TileFlipXY; using (Pen n = new Pen(l, 2.2f * u)) g.DrawLine(n, a, new PointF(b.X + (a.X - b.X) * 0.02f, b.Y + (a.Y - b.Y) * 0.02f)); }
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] struct FRECT { public float L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)] struct PROP { public ushort Kind, a, b, c; public long Value; public IntPtr More; }
+        [StructLayout(LayoutKind.Sequential)] struct PAINT { public IntPtr Dc; public int Erase, L, T, R, B, Restore, Inc; [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] Rest; }
+        [ComImport, Guid("A714590A-58AF-430a-85BF-44F5EC838D85"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPlayer
+        {
+            [PreserveSig] int Play(); [PreserveSig] int Pause(); [PreserveSig] int Stop(); [PreserveSig] int FrameStep();
+            [PreserveSig] int SetPosition(ref Guid kind, ref PROP v); [PreserveSig] int GetPosition(ref Guid kind, out PROP v); [PreserveSig] int GetDuration(ref Guid kind, out PROP v);
+            [PreserveSig] int SetRate(float r); [PreserveSig] int GetRate(out float r); [PreserveSig] int GetSupportedRates(int forward, out float a, out float b);
+            [PreserveSig] int GetState(out int s);
+            void i1(); void i2(); void i3(); void i4(); void i5();      // media items: not used
+            [PreserveSig] int GetVolume(out float v); [PreserveSig] int SetVolume(float v); [PreserveSig] int GetBalance(out float v); [PreserveSig] int SetBalance(float v); [PreserveSig] int GetMute(out int m); [PreserveSig] int SetMute(int m);
+            [PreserveSig] int GetNativeVideoSize(out Size size, out Size shape); [PreserveSig] int GetIdealVideoSize(out Size a, out Size b);
+            [PreserveSig] int SetVideoSourceRect(ref FRECT r); [PreserveSig] int GetVideoSourceRect(out FRECT r); [PreserveSig] int SetAspectRatioMode(int m); [PreserveSig] int GetAspectRatioMode(out int m);
+            [PreserveSig] int GetVideoWindow(out IntPtr h); [PreserveSig] int UpdateVideo(); [PreserveSig] int SetBorderColor(int c); [PreserveSig] int GetBorderColor(out int c);
+            void e1(); void e2(); void e3(); [PreserveSig] int Shutdown();
+        }
+        [DllImport("mfplay.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] static extern int MFPCreateMediaPlayer(string url, [MarshalAs(UnmanagedType.Bool)] bool start, int options, IntPtr callback, IntPtr window, out IPlayer player);
+        [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+        [DllImport("user32.dll")] static extern int MapWindowPoints(IntPtr from, IntPtr to, ref POINT p, int n);
+        [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, int key, byte alpha, int flags);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+        [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+        [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr r, IntPtr rgn, uint f);
+        [DllImport("user32.dll")] static extern IntPtr BeginPaint(IntPtr h, out PAINT p);
+        [DllImport("user32.dll")] static extern bool EndPaint(IntPtr h, ref PAINT p);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int op);
+    }
+
     static class Wallpaper
     {
         static string stamp = ""; static int stampAt = int.MinValue;
 
-        static string FilePath()
+        public static string FilePath()
         {
             StringBuilder sb = new StringBuilder(520);
             Native.SystemParametersInfo(0x73, sb.Capacity, sb, 0);

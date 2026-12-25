@@ -16,7 +16,7 @@ timeout /t 1 /nobreak >nul
 if not exist "%OUT%" mkdir "%OUT%"
 echo Building SKDock from its source code...
 del "%OUT%\SKDock.exe" >nul 2>&1
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:icon.ico /out:"%OUT%\SKDock.exe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Management.dll SKDock.cs > "%OUT%\build.log" 2>&1
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:icon.ico /win32manifest:SKDock.manifest /out:"%OUT%\SKDock.exe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Management.dll SKDock.cs > "%OUT%\build.log" 2>&1
 if not exist "%OUT%\SKDock.exe" (
   echo Building did not work on this PC, so the ready-made copy will be used.
   echo The reason is saved in %OUT%\build.log
