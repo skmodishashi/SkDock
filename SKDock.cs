@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SKDock")]
 [assembly: AssemblyDescription("Glass dock and notch for Windows")]
-[assembly: AssemblyVersion("7.4.1.0")]
+[assembly: AssemblyVersion("8.1.0.0")]
 
 namespace SKDock
 {
@@ -107,7 +107,9 @@ namespace SKDock
         public static string HelloAll = "", HelloMorning = "", HelloAfternoon = "", HelloEvening = "", HelloNight = "";   // empty: the usual greeting
         public static bool DeskMusic = true, DeskMusicIdle = false, DeskHello = true, DeskDate = true;
         public static bool DockDrag = false, DockFloat = false;
-        public static string WallFolder = "", LiveFile = ""; public static int LiveKind = 0, LiveMuch = 50, LiveWhen = 0, LiveFrom = 18, LiveTo = 23; public static bool LiveSaves = false;      // live wallpaper: 0 off, 1 video, 2 snow, 3 rain, 4 fireflies, 5 stars
+        public static string WallFolder = "", LiveFile = ""; public static string NotchName = "SK"; public static bool NotchHi = true, NotchWords = true;      // lyrics on the thin strip
+        public static int NotchLook = 1, NotchTab = 0; public static bool NotchPeek = true, NotchKeep = false;      // the opened notch: 0 tall, 1 wide
+        public static int LiveKind = 0, LiveMuch = 50, LiveWhen = 0, LiveFrom = 18, LiveTo = 23; public static bool LiveSaves = false;      // live wallpaper: 0 off, 1 video, 2 snow, 3 rain, 4 fireflies, 5 stars
         public static int NotchX = 500, NotchY = 0;             // thousandths of the screen; 0 down = joined to the top edge
         public static bool NotchLock = false, NotchSwitches = true, NotchIcons = true;
         public static int Glow = 60, DeskPlace = 0, DeskSize = 100;
@@ -177,7 +179,7 @@ namespace SKDock
             Clamp(ref DockPos, 0, 1000); Clamp(ref Speed, 30, 250); Clamp(ref Spread, 10, 45); Clamp(ref Spring, 0, 100); Clamp(ref DeskStyle, 0, 5); Clamp(ref WidgetStyle, 0, 2); Clamp(ref WidgetSide, 0, 1); Clamp(ref DockWidth, 0, 1); Clamp(ref DeskSide, 0, 2);
             Clamp(ref IconSize, 28, 72); Clamp(ref Spacing, 5, 50); Clamp(ref Zoom, 0, 100); Clamp(ref Corners, 0, 70);
             Clamp(ref Margin, 0, 40); Clamp(ref Blur, 4, 40); Clamp(ref Align, 0, 2); Clamp(ref HideMode, 0, 2); Clamp(ref Marker, 0, 2);
-            Clamp(ref LiveKind, 0, 5); Clamp(ref LiveMuch, 10, 100); Clamp(ref LiveWhen, 0, 2); Clamp(ref LiveFrom, 0, 23); Clamp(ref LiveTo, 0, 23); Clamp(ref Glass, -1, 95); Clamp(ref NotchWidth, 160, 340); Clamp(ref FocusMinutes, 1, 600); Clamp(ref ClockStyle, 0, 1); Clamp(ref Glow, 0, 100); Clamp(ref DeskPlace, 0, 2); Clamp(ref Edge, 0, 3); Clamp(ref NotchX, 0, 1000); Clamp(ref NotchY, 0, 1000); Clamp(ref HoverStyle, 0, 7); Clamp(ref TileLayout, 0, 3); Clamp(ref TileGap, 0, 40); Clamp(ref WallMinutes, 0, 120); Clamp(ref SearchWith, 0, 2); Clamp(ref DeskSize, 50, 160);
+            Clamp(ref LiveKind, 0, 5); Clamp(ref NotchLook, 0, 1); Clamp(ref NotchTab, 0, 8); Clamp(ref LiveMuch, 10, 100); Clamp(ref LiveWhen, 0, 2); Clamp(ref LiveFrom, 0, 23); Clamp(ref LiveTo, 0, 23); Clamp(ref Glass, -1, 95); Clamp(ref NotchWidth, 160, 340); Clamp(ref FocusMinutes, 1, 600); Clamp(ref ClockStyle, 0, 1); Clamp(ref Glow, 0, 100); Clamp(ref DeskPlace, 0, 2); Clamp(ref Edge, 0, 3); Clamp(ref NotchX, 0, 1000); Clamp(ref NotchY, 0, 1000); Clamp(ref HoverStyle, 0, 7); Clamp(ref TileLayout, 0, 3); Clamp(ref TileGap, 0, 40); Clamp(ref WallMinutes, 0, 120); Clamp(ref SearchWith, 0, 2); Clamp(ref DeskSize, 50, 160);
         }
 
         static void Clamp(ref int v, int lo, int hi) { v = Math.Max(lo, Math.Min(hi, v)); }
@@ -412,6 +414,7 @@ namespace SKDock
         public static readonly string[,] WidgetNames = { { "clock", "Clock" }, { "battery", "Battery" }, { "music", "Music" }, { "water", "Water" }, { "colors", "Colour picker" }, { "date", "Calendar" }, { "meter", "CPU and RAM" }, { "net", "Network speed" }, { "disk", "Disk space" }, { "day", "Day progress" }, { "weather", "Weather" }, { "github", "GitHub activity" } };
         SettingsWindow settings;
 
+        public List<KeyValuePair<string, string>> QuickApps() { return Dock.Quick(); }
         public void OpenSettings()
         {
             if (settings == null)
@@ -515,6 +518,7 @@ namespace SKDock
         public static readonly float[] CpuPast = new float[20]; public static float RamUsed;
         public static float Cpu, Ram, Battery = -1;
         public static bool Charging;
+        public static readonly float[] DownPast = new float[30], UpPast = new float[30];
         public static float Down, Up, Disk;               // bytes per second; share of C: in use
         public static long DiskFree;
         static long lastDown = -1, lastUp; static int netAt, diskAt = -1;
@@ -570,6 +574,7 @@ namespace SKDock
             int now = Environment.TickCount;
             float t = Math.Max(1, now - netAt) / 1000f;
             if (lastDown >= 0) { Down = Math.Max(0, (d - lastDown) / t); Up = Math.Max(0, (u - lastUp) / t); }
+            Array.Copy(DownPast, 1, DownPast, 0, 29); DownPast[29] = Down; Array.Copy(UpPast, 1, UpPast, 0, 29); UpPast[29] = Up;
             lastDown = d; lastUp = u; netAt = now;
         }
 
@@ -2300,7 +2305,7 @@ namespace SKDock
                 case Kind.Start: if (Settings.StartStyle == 2) App.WindowsStart(startWas); else app.Launcher.Toggle(); return;
                 case Kind.Clock:
                 case Kind.Date:
-                case Kind.Day: Shell.OpenSoon("ms-settings:dateandtime"); return;
+                case Kind.Day: Rectangle cr = Rectangle.Round(i.Rect); cr.Offset(win.Location); app2 = cr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(CalendarPanel), delegate { return new CalendarPanel(app2); }); })); return;
                 case Kind.Weather: Rectangle wr = Rectangle.Round(i.Rect); wr.Offset(win.Location); app2 = wr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(WeatherPanel), delegate { return new WeatherPanel(app2); }); })); return;
                 case Kind.Git: if (Settings.GitName == "" || GitHub.Problem == "Name not found") Ask.GitHub2(); else { Rectangle gr = Rectangle.Round(i.Rect); gr.Offset(win.Location); app2 = gr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(GitPanel), delegate { return new GitPanel(app2); }); })); } return;
                 case Kind.Net: Shell.OpenSoon("ms-settings:network"); return;
@@ -2309,7 +2314,7 @@ namespace SKDock
                 case Kind.Ram:
                 case Kind.Meter: Shell.OpenSoon("taskmgr.exe"); return;
                 case Kind.Battery: Shell.OpenSoon("ms-settings:powersleep"); return;
-                case Kind.Music: int sk = 1; for (int k = 0; k < 3; k++) if (songKeys[k].Contains(pressAt)) sk = k; NowPlaying.Command(sk); dirty = true; return;
+                case Kind.Music: int sk = -1; for (int k = 0; k < 3; k++) if (songKeys[k].Contains(pressAt)) sk = k; if (sk < 0) { Rectangle mr = Rectangle.Round(i.Rect); mr.Offset(win.Location); app2 = mr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(MusicPanel), delegate { return new MusicPanel(app2); }); })); return; } NowPlaying.Command(sk); dirty = true; return;
                 case Kind.Water: Water.Add(Settings.WaterCup); Desk.Sync(false); dirty = true; return;
                 case Kind.Colors: ColourClick(i, PointToClient(Cursor.Position)); return;
                 case Kind.Tray: Rectangle tr = Rectangle.Round(i.Rect); tr.Offset(win.Location); app2 = tr; App.Me.Later(new Action(delegate { DockPanel.Toggle(typeof(QuietPanel), delegate { return new QuietPanel(app2); }); })); return;
@@ -2428,6 +2433,7 @@ namespace SKDock
             else Native.Tap(e.Delta > 0 ? (byte)0xAF : (byte)0xAE);
         }
 
+        public List<KeyValuePair<string, string>> Quick() { List<KeyValuePair<string, string>> l = new List<KeyValuePair<string, string>>(); foreach (Item p in pins) l.Add(new KeyValuePair<string, string>(p.Target, p.Name)); return l; }
         // Ctrl + Alt + number
         public void Press(int number)
         {
@@ -2461,6 +2467,32 @@ namespace SKDock
         {
             string[] f = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (f != null) foreach (string s in f) Pin(s);
+        }
+    }
+
+    // Windows notes which apps use the microphone and the camera; an app without an end time is using it now.
+    static class Peek
+    {
+        public static volatile bool Mic, Cam; static int at = -100000, busy;
+        public static void Tick()
+        {
+            if (!Settings.NotchPeek) { Mic = Cam = false; return; }
+            if (Environment.TickCount - at < 2500 || Interlocked.CompareExchange(ref busy, 1, 0) != 0) return; at = Environment.TickCount;
+            ThreadPool.QueueUserWorkItem(delegate { try { Mic = Used("microphone"); Cam = Used("webcam"); } catch { } finally { busy = 0; } });
+        }
+        static bool Used(string what)
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\" + what)) return k != null && Any(k, 0);
+        }
+        static bool Any(RegistryKey k, int deep)
+        {
+            foreach (string n in k.GetSubKeyNames())
+                using (RegistryKey q = k.OpenSubKey(n))
+                {
+                    if (q == null || n.IndexOf("skdock", StringComparison.OrdinalIgnoreCase) >= 0) continue; object a = q.GetValue("LastUsedTimeStart"), b = q.GetValue("LastUsedTimeStop");
+                    if (a is long && b is long && (long)a != 0 && (long)b == 0) return true; if (deep < 1 && Any(q, deep + 1)) return true;
+                }
+            return false;
         }
     }
 
@@ -2527,7 +2559,7 @@ namespace SKDock
         {
             Rectangle b = Screen.PrimaryScreen.Bounds;
             side = Settings.NotchX <= 0 ? 1 : Settings.NotchX >= 1000 ? 2 : 0;
-            W = side == 0 ? Px(416) : Px(284);
+            W = side != 0 ? Px(284) : Settings.NotchLook == 1 ? Math.Min(Px(636), b.Width - Px(16)) : Px(416);
             graphOn = Settings.MusicBars && NowPlaying.Current != null && NowPlaying.Current.Playing;
             lineOn = NowPlaying.Current != null && NowPlaying.Current.Len > 0; wordsOn = NowPlaying.Current != null && NowPlaying.Current.Playing && (Lyrics.Has || Lyrics.State != "");
             top1 = side != 0 || Floating ? Px(8) : 0;
@@ -2581,6 +2613,7 @@ namespace SKDock
 
         public void Second()
         {
+            Peek.Tick();
             Place();
             if (DateTime.Now < celebrate && (rings++ & 1) == 1) Chime.Play();
             if (focusing && !paused && DateTime.Now >= focusEnd)
@@ -2620,7 +2653,7 @@ namespace SKDock
                 grabbed = moving2 = false; Capture = false;
             }
             if (grabbed && moving2) DragTo(c);
-            bool big = !moving2 && (drag >= 0 || (over && (open > 0.5f || (DateTime.Now - hoverSince).TotalMilliseconds > (tuck > 0.5f ? 110 : 15))) || DateTime.Now < celebrate);
+            bool big = !moving2 && (drag >= 0 || pinned && want || (over && (open > 0.5f || (DateTime.Now - hoverSince).TotalMilliseconds > (tuck > 0.5f ? 110 : 15))) || DateTime.Now < celebrate);
             // A maximised window has tabs or a title up here, so shrink out of its way.
             bool small = Settings.NotchTuck && (!Floating || Settings.NotchY < 20) && !moving2 && !big && (!Counting || Slim) && Crowded();
 
@@ -2637,7 +2670,7 @@ namespace SKDock
                 int pg = over && open > 0.9f ? PageHit(new Point(c.X - win.X, (int)(c.Y - win.Y - top1))) : -1;
                 if (pg != hotPage) { hotPage = pg; dirty = true; }
                 if (page < 3 && Environment.TickCount - pageTime > (page == 1 ? 4000 : 8000)) Reload(false);
-                if (!big && open < 0.05f) { page = 0; dirty = true; }
+                if (!big && open < 0.05f && !(Broad && Settings.NotchKeep)) { page = 0; dirty = true; }
             }
             if (page != 3 && small2.Count > 0) DropPictures();
             int ht = -1;
@@ -2646,6 +2679,9 @@ namespace SKDock
             if (ht != hotTile) { hotTile = ht; dirty = true; }
             int hq = over && open > 0.9f && page == 0 ? PhoneHit(new Point(c.X - win.X, (int)(c.Y - win.Y - top1))) : -1; if (hq != hotPhone) { hotPhone = hq; dirty = true; }
             if (h != hot) { hot = h; dirty = true; }
+            int wh = over && open > 0.9f && Broad ? WideHit(new Point(c.X - win.X, (int)(c.Y - win.Y - top1))) : -1; if (wh != hotWide) { hotWide = wh; dirty = true; }
+            if (peekMic != Peek.Mic || peekCam != Peek.Cam) { peekMic = Peek.Mic; peekCam = Peek.Cam; dirty = true; }
+            if (!big && wasBig) { quote += 1 + Environment.TickCount % 7; } if (big && !wasBig && Broad) { Glance(); if (page == 0 && Settings.NotchKeep && Settings.NotchTab > 0) Tab(Settings.NotchTab); }
 
             Song song = NowPlaying.Current;
             Lyrics.Watch(song);
@@ -2675,7 +2711,7 @@ namespace SKDock
             bool music = Settings.MusicBars && visible && song != null && song.Playing && (big || (small ? Slim : Settings.NotchSong)); small0 = small;
             Loudness.Wanted = music;
             bool turning = visible && big && song != null && song.Playing && page == 0 && Environment.TickCount - beatAt > 30;
-            bool beat = greeting || turning || mood == 3 && visible && open < 0.3f && Environment.TickCount - beatAt > 30 || mood == 2 && Settings.NeonBlink && visible && open < 0.3f && Environment.TickCount - beatAt > 70 || big && page == 4 && swTab && watch.IsRunning && Environment.TickCount - beatAt > 60 || music && Environment.TickCount - beatAt > (big ? 33 : small ? 60 : 85);
+            bool beat = greeting || turning || visible && big && Broad && page == 0 && Environment.TickCount - beatAt > 70 || mood == 3 && visible && open < 0.3f && Environment.TickCount - beatAt > 30 || mood == 2 && Settings.NeonBlink && visible && open < 0.3f && Environment.TickCount - beatAt > 70 || big && page == 4 && swTab && watch.IsRunning && Environment.TickCount - beatAt > 60 || music && Environment.TickCount - beatAt > (big ? 33 : small ? 60 : 85);
             if (beat) beatAt = Environment.TickCount;
             if (visible && (moving || dirty || beat || (over && Settings.Glow > 0 && Environment.TickCount - beatAt > 33))) { Draw(); dirty = false; }
             if (!want && visible && shown == 0) { visible = false; SetShown(false); }
@@ -2745,6 +2781,7 @@ namespace SKDock
                     using (SolidBrush b = new SolidBrush(Settings.Black > 0 ? Color.Black : Color.FromArgb(246, 10, 11, 16))) G.FillPath(b, p);
                     using (Pen pen = new Pen(Color.FromArgb(46, 255, 255, 255), Math.Max(1, Dpi))) G.DrawPath(pen, p);
                 }
+                if (Broad && open > 0.02f) using (SolidBrush b = new SolidBrush(A(open * 0.80f, Color.FromArgb(6, 6, 11)))) G.FillPath(b, p);
                 if (slim > 0.02f) using (SolidBrush b = new SolidBrush(A(slim * 0.86f, Color.FromArgb(8, 8, 14)))) G.FillPath(b, p);      // dark, so the neon stands out on any page
                 Region old = G.Clip;
                 G.SetClip(p);
@@ -2765,6 +2802,10 @@ namespace SKDock
                 else if (full > 0.02f) { G.TranslateTransform(0, top1); DrawLarge(full); G.ResetTransform(); sheetAt = 0; }
                 G.Clip = old;
                 old.Dispose();
+                if ((peekMic || peekCam) && side == 0 && open < 0.3f)      // orange: microphone, green: camera
+                {
+                    float px = s.Right - Px(tuck > 0.5f ? 9 : 10), py = s.Y + s.Height / 2 - Px(2.5f); for (int i = 0; i < 2; i++) if (i == 0 ? peekMic : peekCam) { using (SolidBrush b = new SolidBrush(i == 0 ? Color.FromArgb(255, 158, 44) : Color.FromArgb(64, 226, 110))) G.FillEllipse(b, px, py, Px(5), Px(5)); px -= Px(7); }
+                }
                 float edge = Math.Max(slim, moodOn * (1 - Math.Min(1, open * 3)));
                 if (edge > 0.02f) NeonEdge(side == 0 ? s : full0, p, edge);
             }
@@ -2860,6 +2901,7 @@ namespace SKDock
         {
             using (SolidBrush b = new SolidBrush(c)) G.FillPolygon(b, new PointF[] { new PointF(r.X + r.Width * .62f, r.Y), new PointF(r.X, r.Y + r.Height * .58f), new PointF(r.X + r.Width * .44f, r.Y + r.Height * .58f), new PointF(r.X + r.Width * .34f, r.Bottom), new PointF(r.Right, r.Y + r.Height * .40f), new PointF(r.X + r.Width * .54f, r.Y + r.Height * .40f) });
         }
+        string stripText = ""; int stripAt; float wordsSoft;
         void DrawSlim(RectangleF s, float a)
         {
             Color acc = Theme.Current.Accent, two = Theme.Second(acc); float m = Px(12), h = s.Height - Px(2); bool play = seen != null && seen.Playing && Settings.MusicBars, count = Counting;
@@ -2878,7 +2920,15 @@ namespace SKDock
             }
             float left = x0 + tw + bw + Px(6);
             if (count) { string c = CountText(); Str(c, s.X + m, s.Y - Px(0.5f), s.Width - m * 2, h, 10.5f, FontStyle.Bold, A(a, Theme.Mix(acc, Color.White, 0.25f)), StringAlignment.Far); right -= Px(c.Length > 5 ? 48 : 38); }
-            if (play && right - left > Px(30)) Loudness.Strip(G, new RectangleF(left, s.Y + Px(1), right - left, h - Px(3)), Dpi, A(a, Theme.Mix(acc, Color.White, 0.15f)), A(a, two));
+            bool words = Settings.NotchWords && seen != null && seen.Playing && Lyrics.Has, sing2 = words && sung != "" && right - left > Px(40); wordsSoft += ((words ? 1 : 0) - wordsSoft) * 0.2f; float soft = a * (1 - 0.68f * wordsSoft);
+            if (play && right - left > Px(30)) Loudness.Strip(G, new RectangleF(left, s.Y + Px(1), right - left, h - Px(3)), Dpi, A(soft, Theme.Mix(acc, Color.White, 0.15f)), A(soft, two));
+            if (sing2)          // the line being sung; a long one slides along so all of it can be read
+            {
+                if (sung != stripText) { stripText = sung; stripAt = Environment.TickCount; }
+                float lw = TextW(sung, 10.5f, FontStyle.Bold) + Px(2), room = right - left, over2 = lw - room, sec = (Environment.TickCount - stripAt) / 1000f, go = Math.Min(1, sec / 0.25f); Region o = G.Clip; G.SetClip(new RectangleF(left, s.Y, room, s.Height), CombineMode.Intersect);
+                float tx = over2 <= 0 ? left + (room - lw) / 2 : left - over2 * Math.Max(0, Math.Min(1, (sec - 0.5f) / Math.Max(0.8f, Math.Min(2.6f, over2 / Px(55)))));
+                Str(sung, tx + 1, top + 1, lw + Px(14), h, 10.5f, FontStyle.Bold, A(a * go * 0.8f, Color.Black), StringAlignment.Near); Str(sung, tx, top, lw + Px(14), h, 10.5f, FontStyle.Bold, A(a * go, Color.White), StringAlignment.Near); G.Clip = o; o.Dispose();
+            }
         }
 
         // Light along the lower edge: a wide soft glow, then a thin bright line. The two colours drift slowly from side to side.
@@ -2924,8 +2974,10 @@ namespace SKDock
         void Reload(bool scan) { pageTime = Environment.TickCount; Details.Load(page, scan, delegate { dirty = true; }); }
 
         // 1000 back, 1001 on/off, 1002 more, 1003 disconnect, or the number of the line
+        readonly List<Spot> btKeys = new List<Spot>(); string btSure = "";
         int PageHit(Point p)
         {
+            if (page == 2 && listBox.Contains(p)) foreach (Spot q in btKeys) if (q.Box.Contains(p)) return q.Id;
             if (page > 2) { foreach (Spot q in spots) if (q.Box.Contains(p)) return q.Id; return -1; }
             if (backBox.Contains(p)) return 1000; if (switchBox.Contains(p)) return 1001; if (moreBox.Contains(p)) return 1002; if (leaveBox.Contains(p)) return 1003;
             if (listBox.Contains(p)) for (int i = 0; i < lines.Count; i++) if (lines[i].Contains(p)) return i;
@@ -2941,7 +2993,13 @@ namespace SKDock
             else if (k == 1001) { if (st >= 0) { Details.Problem = ""; Switches.Press(page - 1, after); } else Switches.OpenPage(page - 1); }
             else if (k == 1002) { if (wifi && Details.Problem == "location") Shell.OpenSoon("ms-settings:privacy-location"); else Switches.OpenPage(page - 1); }
             else if (k == 1003) Details.Leave(after);
-            else if (k >= 0 && k < Details.Rows.Count) { if (wifi) { NetRow r = Details.Rows[k]; if (!r.On && r.Known) r.Note = "Connecting..."; Details.Join(r, after); } else Switches.OpenPage(1); }
+            else if (k >= 1100 && k < 1300)
+            {
+                int i = k % 100; if (i >= Details.Rows.Count) return; NetRow r = Details.Rows[i]; if (Details.Working != "") return; Action again = delegate { Details.Joined(); Reload(false); };
+                if (k < 1200) { btSure = ""; Details.Work(r.Mac, r.On ? "Disconnecting..." : "Connecting..."); Details.Link(r, !r.On, Say, again); }
+                else if (btSure != r.Mac) btSure = r.Mac; else { btSure = ""; Details.Work(r.Mac, "Removing..."); Details.Forget(r, Say, again); }
+            }
+            else if (k >= 0 && k < Details.Rows.Count) { if (wifi) { NetRow r = Details.Rows[k]; if (!r.On && r.Known) r.Note = "Connecting..."; Details.Join(r, after); } else { NetRow r = Details.Rows[k]; btSure = ""; if (Details.Working != "") { } else if (r.Kind == 4 && !r.On) PageClick(1100 + k); else if (!r.On) Say(r.Kind == 2 ? "Connect from the phone" : "Use it, and it connects by itself"); } }
             dirty = true;
         }
 
@@ -2962,11 +3020,11 @@ namespace SKDock
 
             float mh = Px(32);
             moreBox = new RectangleF(x, end - mh, w, mh);
-            string more = wifi && Details.Problem == "location" ? "Allow location, so Windows shows networks" : wifi ? "Wi-Fi settings" : "Connect or add a device in Settings";
+            string more = wifi && Details.Problem == "location" ? "Allow location, so Windows shows networks" : wifi ? "Wi-Fi settings" : "Add a new device";
             using (GraphicsPath p = Round(moreBox, Px(12))) using (SolidBrush b = new SolidBrush(A(a, Color.FromArgb(hotPage == 1002 ? 78 : 34, Ink)))) G.FillPath(b, p);
             Str(more, moreBox.X + Px(6), moreBox.Y, moreBox.Width - Px(12), mh, 12, FontStyle.Bold, A(a, Ink), StringAlignment.Center);
 
-            listBox = new RectangleF(x, y, w, end - mh - Px(8) - y); lines.Clear(); leaveBox = RectangleF.Empty;
+            listBox = new RectangleF(x, y, w, end - mh - Px(8) - y); lines.Clear(); btKeys.Clear(); leaveBox = RectangleF.Empty;
             string words = Details.Problem == "location" ? (rows.Count > 0 ? "" : "Windows needs location access to list networks") : rows.Count > 0 ? "" : st != 1 ? "" : Details.Problem != "" ? Details.Problem : wifi ? "No networks found" : "No paired devices";
             if (words != "") { Str(words, x, y, w, Math.Min(listBox.Height, Px(60)), 13, FontStyle.Regular, A(a, dim), StringAlignment.Center); return; }
             if (st == 0) return;
@@ -2986,7 +3044,17 @@ namespace SKDock
                     Str("Disconnect", leaveBox.X, leaveBox.Y, leaveBox.Width, leaveBox.Height, 11, FontStyle.Bold, A(a, Ink), StringAlignment.Center);
                     leaveBox.Intersect(listBox);
                 }
-                else if (r.Battery >= 0)
+                if (!wifi && Details.Working != r.Mac && r.Mac != "" && !r.Le && i < 100)        // remove, and connect or disconnect
+                {
+                    bool sure = btSure == r.Mac; float bh2 = l.Height - Px(14); for (int z = 0; z < 2; z++)
+                    {
+                        if (z == 1 && (sure || !r.On && r.Kind != 4)) break; float bw2 = z == 0 ? (sure ? Px(78) : bh2) : Px(82); RectangleF k = new RectangleF(right - bw2, l.Y + Px(7), bw2, bh2); right = k.X - Px(6); int id = (z == 0 ? 1200 : 1100) + i; Spot q = new Spot(); q.Box = k; q.Id = id; btKeys.Add(q); bool hv = hotPage == id, blue = z == 1 && !r.On;
+                        using (GraphicsPath p = Round(k, Px(9))) using (SolidBrush b = new SolidBrush(A(a, z == 0 && sure ? Color.FromArgb(hv ? 255 : 220, 226, 62, 70) : blue ? Color.FromArgb(hv ? 255 : 215, acc) : Color.FromArgb(hv ? 100 : 46, Ink)))) G.FillPath(b, p);
+                        if (z == 0 && !sure) using (Pen n = new Pen(A(a, Ink), 1.5f * Dpi)) { n.StartCap = n.EndCap = LineCap.Round; float cx = k.X + k.Width / 2, cy = k.Y + k.Height / 2, u = Px(3.6f); G.DrawLine(n, cx - u, cy - u, cx + u, cy + u); G.DrawLine(n, cx - u, cy + u, cx + u, cy - u); }
+                        else Str(z == 0 ? "Remove?" : r.On ? "Disconnect" : "Connect", k.X, k.Y, k.Width, k.Height, 11, FontStyle.Bold, A(a, blue && acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Ink), StringAlignment.Center);
+                    }
+                }
+                if (!wifi && r.Battery >= 0)
                 {
                     Str(r.Battery + "%", right - Px(74), l.Y, Px(44), l.Height, 12, FontStyle.Bold, A(a, Ink), StringAlignment.Far);
                     RectangleF q = new RectangleF(right - Px(26), l.Y + l.Height / 2 - Px(6), Px(22), Px(12));
@@ -2996,7 +3064,7 @@ namespace SKDock
                 }
                 else if (wifi && r.Locked) { Lock(new RectangleF(right - Px(14), l.Y + (l.Height - Px(14)) / 2, Px(14), Px(14)), A(a, dim)); right -= Px(20); }
                 Str(r.Name, l.X + Px(38), l.Y + Px(2), right - l.X - Px(38), l.Height / 2, 13.5f, FontStyle.Bold, A(a, Ink), StringAlignment.Near);
-                Str(r.Note + (wifi && r.Signal >= 0 ? ", " + r.Signal + "%" : ""), l.X + Px(38), l.Y + l.Height / 2 - Px(1), right - l.X - Px(38), l.Height / 2 - Px(2), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+                Str((!wifi && r.Mac != "" && Details.Working == r.Mac ? Details.WorkingOn : r.Note) + (wifi && r.Signal >= 0 ? ", " + r.Signal + "%" : ""), l.X + Px(38), l.Y + l.Height / 2 - Px(1), right - l.X - Px(38), l.Height / 2 - Px(2), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
             }
             G.Clip = old; old.Dispose();
             if (pageMax > 0)
@@ -3247,9 +3315,276 @@ namespace SKDock
             return y;
         }
 
+        // ------------------------------------------------ the wide panel: tabs, a big song card, small cards, shortcuts
+        bool Broad { get { return side == 0 && Settings.NotchLook == 1; } }
+        bool pinned, peekMic, peekCam; int hotWide = -1, hopAt; readonly List<Spot> wideSpots = new List<Spot>();
+        static readonly int[] TabPages = { 0, 5, 6, 7, 1, 2, 4, 3 };
+        static readonly string[] TabNames = { "Home", "System", "Music and lyrics", "Controls", "Wi-Fi", "Bluetooth", "Timer", "Screen time" };
+        int quote = new Random().Next(1000);
+        static readonly string[] Quotes = { "Small steps still move you forward.", "Start before you feel ready.", "One clean hour beats a busy day.", "You only have to win the next ten minutes.", "Done today is better than perfect someday.", "Build the thing you wish existed.", "Slow progress is still progress.", "Your future self is watching. Make them smile.", "Be curious first, and confident will follow.", "Teach what you learn, and you learn it twice.", "Hard now, easy later.", "Nobody sees the practice. Everybody sees the result.", "A tired plan that runs beats a great plan that waits.", "Close one tab. Finish one thing.", "Consistency is a quiet superpower.", "Mistakes are just notes for the next try.", "Make it work, then make it beautiful.", "Dream big, start tiny.", "The best time to begin is the next five minutes.", "Energy follows action.", "You have solved harder things than this.", "Less noise, more signal.", "Keep the promise you made to yourself.", "Every expert once had a messy first version.", "Rest is part of the work.", "Ask the simple question. It is usually the right one.", "What you repeat, you become.", "Do it for the story you will tell later.", "Good work speaks softly and carries far.", "Today counts, even the small parts.", "Learn a little. Ship a little. Repeat.", "If it scares you a bit, it is probably worth it.", "Discipline gets you there when motivation is asleep.", "Help one person today.", "Drink some water, then change the world.", "Focus is saying no to good ideas for a while." };
+        void Spot2(RectangleF r, int id) { Spot q = new Spot(); q.Box = r; q.Id = id; wideSpots.Add(q); }
+        int WideHit(Point p) { foreach (Spot q in wideSpots) if (q.Box.Contains(p)) return q.Id; return -1; }
+        void Tab(int p) { Settings.NotchTab = p; powerOpen = false; if (p == 1 || p == 2) OpenPage2(p); else if (p == 3 || p == 4) OpenPage3(p); else { page = p; hotPage = -1; dirty = true; } }
+
+        void WideClick(int k)
+        {
+            if (k >= 100 && k < 108) { Tab(TabPages[k - 100]); return; }
+            if (k >= 130 && k < 140) { int i = k - 130; if (i < quick.Count) { Shell.OpenSoon(quick[i].Key); pinned = false; } return; }
+            switch (k)
+            {
+                case 110: case 124: hopAt = Environment.TickCount | 1; return;
+                case 111: pinned = !pinned; return;
+                case 112: pinned = false; App.Me.OpenSettings(); return;
+                case 113: if (page != 0) Tab(0); powerOpen = !powerOpen; armed = -1; return;
+                case 114: Tab(6); return;
+                case 115: pinned = false; App.Me.Later(new Action(Ask.Name2)); return;
+                case 120: Tab(2); return;
+                case 121: Tab(5); return;
+                case 122: Tab(1); return;
+                case 123: if (PhoneLink.State < 2) PhoneLink.Quietly(Say); else PhoneLink.Open(); return;
+                case 140: Native.TapWith(0x5B, 0x53, 0xA0); return;
+                case 141: Native.TapWith(0x5B, 0x56); return;
+                case 142: Switches.Press(6, Say); return;
+                case 143: Tab(7); return;
+                case 150: case 151: case 152: NowPlaying.Command(k - 150); return;
+            }
+        }
+
+        // The apps pinned on the dock, with small pictures; loaded once.
+        List<KeyValuePair<string, string>> quick = new List<KeyValuePair<string, string>>(); readonly Dictionary<string, Bitmap> quickPics = new Dictionary<string, Bitmap>();
+        void Glance()
+        {
+            List<KeyValuePair<string, string>> l = App.Me.QuickApps(); l.Insert(0, new KeyValuePair<string, string>("explorer.exe", "Explorer")); for (int i = l.Count - 1; i > 0; i--) if (l[i].Key.ToLowerInvariant().EndsWith("explorer.exe")) l.RemoveAt(i);
+            if (l.Count > 7) l.RemoveRange(7, l.Count - 7); quick = l; List<string> want = new List<string>(); foreach (KeyValuePair<string, string> q in l) if (!quickPics.ContainsKey(q.Key)) want.Add(q.Key); if (want.Count == 0) return; int size = Px(18);
+            Thread t = new Thread(delegate() { foreach (string w in want) { string k = w; Bitmap b = null; try { b = Shell.GetIcon(Shell.Resolve(k), size); } catch { } if (b == null) continue; try { BeginInvoke(new Action(delegate { if (quickPics.ContainsKey(k)) b.Dispose(); else { quickPics[k] = b; dirty = true; } })); } catch (InvalidOperationException) { b.Dispose(); } } });
+            t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start();
+        }
+
+        void TabIcon(int i, RectangleF r, Color c)
+        {
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, u = Px(6.2f);
+            using (Pen p = new Pen(c, Px(1.5f))) using (SolidBrush b = new SolidBrush(c))
+            {
+                p.StartCap = p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+                switch (i)
+                {
+                    case 0: for (int k = 0; k < 4; k++) using (GraphicsPath q = Round(new RectangleF(cx - u + k % 2 * u * 1.12f, cy - u + k / 2 * u * 1.12f, u * 0.88f, u * 0.88f), u * 0.24f)) G.DrawPath(p, q); break;
+                    case 1: G.DrawArc(p, cx - u, cy - u * 0.8f, u * 2, u * 2, 160, 220); G.DrawLine(p, cx, cy + u * 0.2f, cx + u * 0.5f, cy - u * 0.35f); break;
+                    case 2: G.DrawLines(p, new PointF[] { new PointF(cx - u * 0.45f, cy + u * 0.6f), new PointF(cx - u * 0.45f, cy - u * 0.75f), new PointF(cx + u * 0.75f, cy - u * 0.95f), new PointF(cx + u * 0.75f, cy + u * 0.4f) }); G.FillEllipse(b, cx - u, cy + u * 0.3f, u * 0.7f, u * 0.6f); G.FillEllipse(b, cx + u * 0.2f, cy + u * 0.1f, u * 0.7f, u * 0.6f); break;
+                    case 3: for (int k = -1; k <= 1; k++) { float y = cy + k * u * 0.72f, kx = cx + (k == 0 ? -0.35f : 0.4f) * u; G.DrawLine(p, cx - u, y, cx + u, y); G.FillEllipse(b, kx - u * 0.28f, y - u * 0.28f, u * 0.56f, u * 0.56f); } break;
+                    case 4: Switches.Icon(G, 0, new RectangleF(cx - u * 1.15f, cy - u * 1.15f, u * 2.3f, u * 2.3f), c, 1, Dpi); break;
+                    case 5: Switches.Icon(G, 1, new RectangleF(cx - u * 1.1f, cy - u * 1.1f, u * 2.2f, u * 2.2f), c, 1, Dpi); break;
+                    case 6: Glyph(6, r, c); break;
+                    case 7: Glyph(12, r, c); break;
+                }
+            }
+        }
+        void Ring2(RectangleF r, float v, Color c, float th, float a)
+        {
+            using (Pen p = new Pen(A(a, Color.FromArgb(46, 255, 255, 255)), th)) G.DrawEllipse(p, r); if (v <= 0) return;
+            using (Pen p = new Pen(A(a, c), th)) { p.StartCap = p.EndCap = LineCap.Round; G.DrawArc(p, r, -90, 360 * Math.Min(0.9999f, v)); }
+        }
+        float TextW(string t, float px, FontStyle st) { using (Font f = new Font("Segoe UI", px * Dpi, st, GraphicsUnit.Pixel)) return G.MeasureString(t, f).Width + 1; }
+        static Color Level(float v) { return v <= 0.2f ? Color.FromArgb(255, 84, 80) : Color.FromArgb(54, 220, 110); }
+        void Line2(float[] v, RectangleF r, float top, Color c, float a, bool fill)
+        {
+            PointF[] l = new PointF[v.Length]; for (int i = 0; i < l.Length; i++) l[i] = new PointF(r.X + r.Width * i / (l.Length - 1), r.Bottom - r.Height * Math.Min(1, v[i] / Math.Max(0.0001f, top)));
+            if (fill) { List<PointF> q = new List<PointF>(l); q.Add(new PointF(r.Right, r.Bottom)); q.Add(new PointF(r.X, r.Bottom)); using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 2), A(a, Color.FromArgb(90, c)), A(a, Color.FromArgb(6, c)), 90f)) G.FillPolygon(b, q.ToArray()); }
+            using (Pen p = new Pen(A(a, c), Px(1.6f))) { p.LineJoin = LineJoin.Round; G.DrawLines(p, l); }
+        }
+        // SKDock's own little companion: a drop of glass that looks at the mouse, listens to music and gets sleepy.
+        void Buddy(RectangleF r, float a)
+        {
+            Color acc = Theme.Current.Accent; float u = Math.Min(r.Width, r.Height) / 2, cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2; bool song = seen != null && seen.Playing, tired = Stats.Battery >= 0 && Stats.Battery < 0.205f && !Stats.Charging;
+            int t = Environment.TickCount; float lift = song ? (float)Math.Abs(Math.Sin(t / 300.0)) * u * 0.12f : (float)Math.Sin(t / 900.0) * u * 0.04f, sq = 1; if (hopAt != 0) { float h = (t - hopAt) / 520f; if (h >= 1) hopAt = 0; else { lift += (float)Math.Sin(h * Math.PI) * u * 0.42f; sq = 1 + 0.12f * (float)Math.Sin(h * Math.PI * 3); } } cy -= lift;
+            float bw = u * 0.82f / sq, bh = u * 0.80f * sq;
+            using (GraphicsPath p = new GraphicsPath())         // a drop: round below, a soft tip above
+            {
+                p.AddBezier(cx, cy - bh * 1.18f, cx + bw * 0.34f, cy - bh * 0.78f, cx + bw, cy - bh * 0.46f, cx + bw, cy + bh * 0.16f); p.AddBezier(cx + bw, cy + bh * 0.16f, cx + bw, cy + bh * 0.72f, cx + bw * 0.55f, cy + bh, cx, cy + bh); p.AddBezier(cx, cy + bh, cx - bw * 0.55f, cy + bh, cx - bw, cy + bh * 0.72f, cx - bw, cy + bh * 0.16f); p.AddBezier(cx - bw, cy + bh * 0.16f, cx - bw, cy - bh * 0.46f, cx - bw * 0.34f, cy - bh * 0.78f, cx, cy - bh * 1.18f); p.CloseFigure();
+                RectangleF bb = RectangleF.Inflate(p.GetBounds(), 2, 2); using (LinearGradientBrush b = new LinearGradientBrush(bb, A(a, Theme.Mix(acc, Color.White, 0.62f)), A(a, Theme.Mix(acc, Color.White, 0.08f)), 70f)) G.FillPath(b, p);
+                using (SolidBrush b = new SolidBrush(A(a, Color.FromArgb(150, 255, 255, 255)))) G.FillEllipse(b, cx - bw * 0.52f, cy - bh * 0.42f, bw * 0.26f, bh * 0.18f);
+            }
+            Point m = PointToClient(Cursor.Position); float dx = m.X - cx, dy = m.Y - top1 - cy, dl = (float)Math.Sqrt(dx * dx + dy * dy); if (dl > 1) { dx /= dl; dy /= dl; } float look = Math.Min(1, dl / (u * 3)) * u * 0.10f; bool shut = tired || t % 4300 < 130; Color ink = Color.FromArgb(18, 20, 36);
+            using (SolidBrush b = new SolidBrush(A(a, ink))) using (Pen p = new Pen(A(a, ink), Math.Max(1.2f, u * 0.09f)))
+            {
+                p.StartCap = p.EndCap = LineCap.Round;
+                for (int i = -1; i <= 1; i += 2) { float ex = cx + i * bw * 0.34f + dx * look, ey = cy + bh * 0.10f + dy * look; if (shut) G.DrawLine(p, ex - u * 0.10f, ey, ex + u * 0.10f, ey); else G.FillEllipse(b, ex - u * 0.085f, ey - u * 0.13f, u * 0.17f, u * 0.26f); }
+                float mw = u * (song || hopAt != 0 ? 0.30f : 0.20f); G.DrawArc(p, cx - mw / 2 + dx * look, cy + bh * 0.26f + dy * look * 0.6f, mw, mw * 0.72f, 20, 140);
+                if (song) { using (Pen q = new Pen(A(a, Color.White), u * 0.11f)) G.DrawArc(q, cx - bw * 1.02f, cy - bh * 0.98f, bw * 2.04f, bh * 1.9f, 200, 140); using (SolidBrush w = new SolidBrush(A(a, Color.White))) for (int i = -1; i <= 1; i += 2) using (GraphicsPath q = Round(new RectangleF(cx + i * bw * 1.0f - u * 0.11f, cy - bh * 0.26f, u * 0.22f, u * 0.42f), u * 0.10f)) G.FillPath(w, q); }
+            }
+        }
+
+        float LayWide(bool draw, float a)
+        {
+            float x = Px(20), w = W - Px(40), y = Px(10), g = Px(8), song = Px(104), card = Px(98), low = Px(40), hi = Settings.NotchHi ? Px(28) : 0, all = y + Px(34) + Px(10) + hi + song + g + card + g + low + Px(18); if (!draw) return all;
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(176, 255, 255, 255), line = Color.FromArgb(20, 255, 255, 255); wideSpots.Clear();
+            for (int i = 0; i < buttons.Length; i++) buttons[i] = RectangleF.Empty; for (int i = 0; i < 8; i++) tiles[i] = RectangleF.Empty; for (int i = 0; i < 5; i++) powers[i] = RectangleF.Empty; for (int i = 0; i < 3; i++) phoneKeys[i] = RectangleF.Empty;
+            sliders[0] = sliders[1] = progress = nightBar = phoneRow = phoneVol = phoneMode = RectangleF.Empty;
+
+            // tabs
+            float th = Px(34), iw = Px(32); RectangleF bar = new RectangleF(x, y, iw * 8 + Px(6), th); Card2(bar, th / 2, Color.FromArgb(16, 255, 255, 255), a); using (GraphicsPath p = Round(bar, th / 2)) using (Pen n = new Pen(A(a, line), Dpi)) G.DrawPath(n, p);
+            for (int i = 0; i < 8; i++)
+            {
+                RectangleF k = new RectangleF(x + Px(3) + i * iw, y + Px(1), iw, th - Px(2)), o = new RectangleF(k.X + (iw - Px(28)) / 2, y + Px(3), Px(28), Px(28)); bool on = page == TabPages[i]; Spot2(k, 100 + i);
+                if (on || hotWide == 100 + i) using (SolidBrush b = new SolidBrush(A(a, on ? Color.White : Color.FromArgb(34, 255, 255, 255)))) G.FillEllipse(b, o);
+                TabIcon(i, o, A(a, on ? Color.FromArgb(12, 12, 18) : hotWide == 100 + i ? Color.White : dim));
+            }
+            // right end: companion, battery, pin, settings, power
+            float rx = x + w; for (int i = 0; i < 3; i++)
+            {
+                int id = 113 - i; RectangleF k = new RectangleF(rx - Px(30), y + Px(2), Px(30), Px(30)); Spot2(k, id); bool on = id == 111 && pinned || id == 113 && powerOpen; if (on || hotWide == id) using (SolidBrush b = new SolidBrush(A(a, on ? Color.White : Color.FromArgb(34, 255, 255, 255)))) G.FillEllipse(b, k); Color c = A(a, on ? Color.FromArgb(12, 12, 18) : hotWide == id ? Color.White : dim);
+                if (id == 111) using (Pen n = new Pen(c, Px(1.5f))) { n.StartCap = n.EndCap = LineCap.Round; n.LineJoin = LineJoin.Round; float cx = k.X + k.Width / 2, cy = k.Y + k.Height / 2, u = Px(6); G.DrawLines(n, new PointF[] { new PointF(cx - u * 0.5f, cy - u), new PointF(cx + u * 0.5f, cy - u), new PointF(cx + u * 0.4f, cy - u * 0.1f), new PointF(cx + u * 0.85f, cy + u * 0.35f), new PointF(cx - u * 0.85f, cy + u * 0.35f), new PointF(cx - u * 0.4f, cy - u * 0.1f), new PointF(cx - u * 0.5f, cy - u) }); G.DrawLine(n, cx, cy + u * 0.4f, cx, cy + u * 1.1f); } else Glyph(id == 113 ? 11 : 10, k, c);
+                rx -= Px(32);
+            }
+            if (Stats.Battery >= 0) { RectangleF q = new RectangleF(rx - Px(22), y + Px(9), Px(16), Px(16)); Ring2(q, Stats.Battery, Level(Stats.Charging ? 1 : Stats.Battery), Px(2.4f), a); if (Stats.Charging) using (SolidBrush b = new SolidBrush(A(a, Color.White))) Bolt(new RectangleF(q.X + Px(4), q.Y + Px(3), Px(8), Px(10)), A(a, Color.White)); Str((int)Math.Round(Stats.Battery * 100) + "%", rx - Px(74), y, Px(48), th, 12.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Far); rx -= Px(76); }
+            RectangleF bd = new RectangleF(rx - Px(32), y + Px(3), Px(28), Px(28)); Buddy(bd, a); Spot2(bd, 110);
+            bool done = DateTime.Now < celebrate; string mid = done ? "Time's up" : hotWide >= 100 && hotWide < 108 ? TabNames[hotWide - 100] : hotWide == 111 ? (pinned ? "Let it close" : "Keep it open") : hotWide == 112 ? "Settings" : hotWide == 113 ? "Power" : Counting && page != 4 ? CountText() : DateTime.Now.ToString(Settings.Hours24 ? "HH:mm" : "h:mm tt");
+            Str(mid, bar.Right + Px(4), y, bd.X - bar.Right - Px(8), th, 13, FontStyle.Bold, A(a, done || Counting && page != 4 ? acc : Color.White), StringAlignment.Center);
+            y += th + Px(10); float end = all - Px(18);
+
+            if (page == 1 || page == 2) { DrawPage(x + Px(4), y, w - Px(8), end, a); return all; }
+            if (page == 3) { DrawUse(x + Px(4), y, w - Px(8), end, a); return all; }
+            if (page == 4) { DrawCount(x + Px(4), y, w - Px(8), end, a); return all; }
+            if (page == 5) { WideSystem(x, y, w, end, a); return all; }
+            if (page == 6) { WideMusic(x, y, w, end, a); return all; }
+            if (page == 7) { WideControls(x, y, w, end, a); return all; }
+
+            if (hi > 0)     // your name, and a line that changes every time the notch opens
+            {
+                string me = Settings.NotchName == "" ? "Hi there" : "Hi " + Settings.NotchName; float nw = Math.Min(Px(220), TextW(me, 15, FontStyle.Bold) + Px(4)); RectangleF nb = new RectangleF(x, y - Px(5), nw + Px(30), Px(28)); Spot2(nb, 115); Str(me, x + Px(5), nb.Y, nw, nb.Height, 15, FontStyle.Bold, A(a, Theme.Mix(acc, Color.White, 0.35f)), StringAlignment.Near);
+                using (Pen n = new Pen(A(a, hotWide == 115 ? Color.White : Color.FromArgb(120, 255, 255, 255)), Px(1.4f))) { n.LineJoin = LineJoin.Round; n.StartCap = n.EndCap = LineCap.Round; float px = x + nw + Px(10), py = nb.Y + Px(19), u = Px(9); G.DrawPolygon(n, new PointF[] { new PointF(px, py), new PointF(px + u * 0.10f, py - u * 0.38f), new PointF(px + u * 0.72f, py - u), new PointF(px + u, py - u * 0.72f), new PointF(px + u * 0.38f, py - u * 0.10f) }); }
+                Str(hotWide == 115 ? "Change your name" : Quotes[quote % Quotes.Length], nb.Right + Px(4), nb.Y, x + w - nb.Right - Px(10), nb.Height, 12.5f, FontStyle.Italic, A(a, Color.FromArgb(200, 255, 255, 255)), StringAlignment.Far); y += hi;
+            }
+
+            // the song
+            Song now = seen; Color warm = now != null && now.Art != null ? Tone(now.Art, acc) : acc; RectangleF sc = new RectangleF(x, y, w, song);
+            Card2(sc, Px(18), Color.FromArgb(13, 255, 255, 255), a);
+            using (GraphicsPath p = Round(sc, Px(18)))
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(sc, 2, 2), A(a, Color.FromArgb(150, warm)), A(a, Color.FromArgb(10, warm)), 8f)) G.FillPath(b, p);
+                if (now != null && now.Playing && Settings.MusicBars) { Region o = G.Clip; G.SetClip(p, CombineMode.Intersect); Loudness.Graph(G, new RectangleF(x + Px(10), sc.Bottom - Px(40), w - Px(20), Px(40)), 46, A(a * 0.20f, Color.White), A(a * 0.20f, Theme.Mix(warm, Color.White, 0.5f))); G.Clip = o; o.Dispose(); }
+                using (Pen n = new Pen(A(a, line), Dpi)) G.DrawPath(n, p);
+            }
+            RectangleF art = new RectangleF(x + Px(14), y + (song - Px(74)) / 2, Px(74), Px(74)); if (Settings.NotchMusic == 1) Record.Draw(G, now, art, a, acc); else NowPlaying.DrawArt(G, now ?? new Song(), art, Px(15), a * (now == null ? 0.6f : 1), acc);
+            float keys = Px(176), tx = art.Right + Px(14), tw = x + w - keys - tx - Px(8); string lyric = sung; bool any = now != null;
+            Str(any ? now.Title : "Nothing playing", tx, y + Px(13), tw, Px(23), 15.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Near);
+            if (any) { if (lyric != "" && now.Playing) Mic(tx + Px(8), y + Px(46), A(a, Color.White)); else Machine(tx + Px(9), y + Px(46), Px(5.5f), now.Phone, A(a, Color.White)); }
+            Str(any ? (lyric != "" && now.Playing ? lyric : (now.Playing ? "" : "Paused   ") + now.Artist + (now.Phone ? "  \u00B7  Phone" : "")) : "Play something and it shows up here", tx + (any ? Px(18) : 0), y + Px(36), tw - (any ? Px(18) : 0), Px(20), 12.5f, FontStyle.Regular, A(a, Color.FromArgb(226, 255, 255, 255)), StringAlignment.Near);
+            if (any && now.Len > 0)
+            {
+                double at = NowPlaying.Where(now); float part = (float)Math.Max(0, Math.Min(1, at / now.Len)), px = tx + Px(36), pw = tw - Px(76), py = y + Px(74); progress = new RectangleF(px, py - Px(6), pw, Px(16)); Card2(new RectangleF(px, py, pw, Px(4)), Px(2), Color.FromArgb(60, 255, 255, 255), a); Card2(new RectangleF(px, py, Math.Max(Px(4), pw * part), Px(4)), Px(2), Color.White, a);
+                Str(Record.Clock(at), tx - Px(1), py - Px(8), Px(36), Px(20), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near); Str(Record.Clock(now.Len), px + pw + Px(4), py - Px(8), Px(40), Px(20), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+            }
+            float kc = x + w - keys / 2 - Px(28), ky = y + song / 2; for (int i = 0; i < 3; i++) SongKey(i, kc + (i - 1) * Px(44), ky, i == 1 ? Px(44) : Px(32), a, now);
+            RectangleF ly = new RectangleF(x + w - Px(50), ky - Px(18), Px(36), Px(36)); Spot2(ly, 114); Card2(ly, Px(18), Color.FromArgb(hotWide == 114 ? 70 : 30, 255, 255, 255), a); Mic(ly.X + Px(18), ly.Y + Px(18), A(a, Color.White));
+            y += song + g;
+
+            // small cards
+            float cw2 = (w - g * 4) / 5; for (int i = 0; i < 5; i++) { RectangleF k = new RectangleF(x + i * (cw2 + g), y, cw2, card); Spot2(k, 120 + i); SmallCard(i, k, a, acc, dim, line); }
+            y += card + g;
+
+            // the lowest row: apps and tools, or the power choices
+            if (powerOpen)
+            {
+                float pw = (w - Px(6) * 4) / 5; for (int i = 0; i < 5; i++) { RectangleF k = powers[i] = new RectangleF(x + i * (pw + Px(6)), y, pw, low); bool sure = armed == i; Card2(k, low / 2, sure ? Color.FromArgb(226, 62, 70) : Color.FromArgb(hotPower == i ? 76 : 26, 255, 255, 255), a); Str(i == 4 ? "Back" : sure ? "Sure?" : Power.Names[i], k.X, k.Y, k.Width, k.Height, 12.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Center); }
+                return all;
+            }
+            float toolW = Px(168), appsW = w - toolW - g; RectangleF ab = new RectangleF(x, y, appsW, low), tb = new RectangleF(x + appsW + g, y, toolW, low); foreach (RectangleF q in new RectangleF[] { ab, tb }) { Card2(q, low / 2, Color.FromArgb(13, 255, 255, 255), a); using (GraphicsPath p = Round(q, low / 2)) using (Pen n = new Pen(A(a, line), Dpi)) G.DrawPath(n, p); }
+            float ax = x + Px(8); for (int i = 0; i < quick.Count; i++)
+            {
+                string nm = quick[i].Value.Length > 13 ? quick[i].Value.Substring(0, 12).TrimEnd() + "." : quick[i].Value; float nw = TextW(nm, 12, FontStyle.Bold) + Px(34); if (ax + nw > ab.Right - Px(6)) break; RectangleF k = new RectangleF(ax, y + Px(4), nw, low - Px(8)); Spot2(k, 130 + i); if (hotWide == 130 + i) Card2(k, k.Height / 2, Color.FromArgb(40, 255, 255, 255), a);
+                Bitmap b0; RectangleF ic = new RectangleF(ax + Px(8), y + (low - Px(18)) / 2, Px(18), Px(18)); if (quickPics.TryGetValue(quick[i].Key, out b0)) G.DrawImage(b0, ic); else Card2(ic, Px(5), Color.FromArgb(120, acc), a); Str(nm, ax + Px(29), y, nw, low, 12, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); ax += nw + Px(2);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                RectangleF k = new RectangleF(tb.X + Px(6) + i * Px(40), y + Px(3), Px(34), Px(34)); int id = 140 + i; Spot2(k, id); bool on = id == 143; if (on || hotWide == id) using (SolidBrush b = new SolidBrush(A(a, on ? (hotWide == id ? Theme.Mix(acc, Color.White, 0.6f) : Color.White) : Color.FromArgb(40, 255, 255, 255)))) G.FillEllipse(b, k); Color c = A(a, on ? Color.FromArgb(12, 12, 18) : hotWide == id ? Color.White : dim);
+                if (i == 0) Glyph(4, k, c); else if (i == 1) Glyph(5, k, c); else if (i == 2) Switches.Icon(G, 6, RectangleF.Inflate(k, -Px(9), -Px(9)), Switches.State(6) == 0 ? A(a, Color.FromArgb(255, 110, 100)) : c, Switches.State(6), Dpi); else TabIcon(3, k, c);
+            }
+            return all;
+        }
+        void Mic(float x, float y, Color c)
+        {
+            using (Pen n = new Pen(c, Px(1.5f))) { n.StartCap = n.EndCap = LineCap.Round; float u = Px(5); GraphicsState st = G.Save(); G.TranslateTransform(x, y); G.RotateTransform(40); using (GraphicsPath p = Round(new RectangleF(-u * 0.55f, -u * 1.3f, u * 1.1f, u * 1.15f), u * 0.5f)) G.DrawPath(n, p); G.DrawLine(n, -u * 0.35f, -u * 0.05f, -u * 0.12f, u * 1.2f); G.DrawLine(n, u * 0.35f, -u * 0.05f, u * 0.12f, u * 1.2f); G.DrawLine(n, -u * 0.12f, u * 1.2f, u * 0.12f, u * 1.2f); G.Restore(st); }
+        }
+        void SongKey(int i, float cx, float cy, float size, float a, Song now)
+        {
+            RectangleF k = new RectangleF(cx - size / 2, cy - size / 2, size, size); Spot2(k, 150 + i); bool hover = hotWide == 150 + i; if (i != 1) { if (hover) Card2(k, size / 2, Color.FromArgb(44, 255, 255, 255), a); Glyph(i == 0 ? 0 : 2, k, A(a, Color.White)); return; }
+            if (hover) k.Inflate(Px(1.5f), Px(1.5f)); using (SolidBrush b = new SolidBrush(A(a, Color.White))) G.FillEllipse(b, k); float q = size * 0.17f; using (SolidBrush b = new SolidBrush(A(a, Color.FromArgb(14, 14, 20)))) if (now != null && now.Playing) { G.FillRectangle(b, cx - q * 0.95f, cy - q, q * 0.65f, q * 2); G.FillRectangle(b, cx + q * 0.30f, cy - q, q * 0.65f, q * 2); } else Tri(b, cx, cy, size * 0.22f, 1);
+        }
+        void Plain(RectangleF r, int id, float a, Color line) { Card2(r, Px(16), Color.FromArgb(id >= 0 && hotWide == id ? 30 : 12, 255, 255, 255), a); using (GraphicsPath p = Round(r, Px(16))) using (Pen n = new Pen(A(a, line), Dpi)) G.DrawPath(n, p); }
+        void Meter2(string n, float v, float x, float y, float w, Color c, float a)
+        {
+            Str(n, x, y, w / 2, Px(16), 11, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); Str((int)Math.Round(v * 100) + "%", x + w / 2, y, w / 2 + Px(2), Px(16), 11, FontStyle.Bold, A(a, Color.White), StringAlignment.Far);
+            RectangleF q = new RectangleF(x + Px(2), y + Px(18), w - Px(3), Px(4)); Card2(q, Px(2), Color.FromArgb(40, 255, 255, 255), a); q.Width = Math.Max(q.Height, q.Width * Math.Min(1, v)); Card2(q, Px(2), c, a);
+        }
+        static string Rate(float b) { string t = Stats.Speed(b) + "B/s"; int n = 0; while (n < t.Length && (char.IsDigit(t[n]) || t[n] == '.' || t[n] == ',')) n++; return n < t.Length && t[n] != ' ' ? t.Insert(n, " ") : t; }
+        static readonly Color Sky = Color.FromArgb(76, 196, 255), Pink = Color.FromArgb(196, 92, 255), Amber = Color.FromArgb(255, 172, 64);
+        void SmallCard(int i, RectangleF r, float a, Color acc, Color dim, Color line)
+        {
+            Plain(r, 120 + i, a, line); float x = r.X + Px(11), w = r.Width - Px(22), y = r.Y + Px(9);
+            if (i == 4) { Buddy(new RectangleF(r.X + (r.Width - Px(66)) / 2, r.Y + (r.Height - Px(66)) / 2 + Px(3), Px(66), Px(66)), a); return; }
+            if (i == 1) { Str("System", x, y, w, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near); Meter2("CPU", Stats.Cpu, x, y + Px(23), w, Sky, a); Meter2("RAM", Stats.Ram, x, y + Px(51), w, Pink, a); return; }
+            if (i == 2)
+            {
+                Str("Network", x, y, w, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near); float top = 20000; foreach (float f in Stats.DownPast) top = Math.Max(top, f); foreach (float f in Stats.UpPast) top = Math.Max(top, f); RectangleF q = new RectangleF(x, y + Px(21), w, Px(20)); Line2(Stats.DownPast, q, top, Sky, a, true); Line2(Stats.UpPast, q, top, Amber, a, false);
+                for (int k = 0; k < 2; k++) { float ly = y + Px(47) + k * Px(17); using (Pen n = new Pen(A(a, k == 0 ? Sky : Amber), Px(1.6f))) { n.StartCap = n.EndCap = LineCap.Round; float ax = x + Px(4), ay = ly + Px(8), u = Px(3), d = k == 0 ? 1 : -1; G.DrawLine(n, ax, ay - u * 1.3f, ax, ay + u * 1.3f); G.DrawLines(n, new PointF[] { new PointF(ax - u, ay + d * u * 0.3f), new PointF(ax, ay + d * u * 1.3f), new PointF(ax + u, ay + d * u * 0.3f) }); } Str(Rate(k == 0 ? Stats.Down : Stats.Up), x + Px(13), ly, w - Px(10), Px(16), 11.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); }
+                return;
+            }
+            bool phone = i == 3; int lv = phone ? PhoneLink.Battery : Switches.BtBattery; bool on = phone ? PhoneLink.State >= 2 && PhoneLink.Linked != 0 : Switches.Bluetooth == 1 && Switches.BtName != "";
+            Str(phone ? "Phone" : "Headphones", x, y, w - Px(14), Px(17), phone ? 11.5f : 11, FontStyle.Regular, A(a, dim), StringAlignment.Near); if (!on) lv = -1;
+            RectangleF o = new RectangleF(r.Right - Px(26), y + Px(1), Px(16), Px(16)); if (lv >= 0) Ring2(o, lv / 100f, Level(lv / 100f), Px(2.6f), a); else if (phone) Machine(o.X + Px(9), o.Y + Px(8), Px(7), true, A(a, dim)); else Switches.Icon(G, 1, o, A(a, dim), 1, Dpi);
+            Str(lv >= 0 ? lv + "%" : on ? "On" : "Off", x - Px(1), y + Px(38), w, Px(26), 18, FontStyle.Bold, A(a, on ? Color.White : dim), StringAlignment.Near);
+            Str(phone ? (on ? "Connected" : PhoneLink.State < 2 ? "Tap to start" : "Not connected") : on ? Switches.BtName : Switches.Bluetooth == 1 ? "Nothing connected" : "Bluetooth is off", x, y + Px(62), w, Px(17), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+        }
+        void WideSystem(float x, float y, float w, float end, float a)
+        {
+            Color line = Color.FromArgb(20, 255, 255, 255), dim = Color.FromArgb(176, 255, 255, 255); float g = Px(8), cw2 = (w - g * 2) / 3, ch2 = (end - y - g) / 2;
+            string[] names = { "CPU", "Memory", "Network", "Storage C:", "Battery", "On since" };
+            for (int i = 0; i < 6; i++)
+            {
+                RectangleF r = new RectangleF(x + i % 3 * (cw2 + g), y + i / 3 * (ch2 + g), cw2, ch2); Plain(r, -1, a, line); float ix = r.X + Px(13), iw = r.Width - Px(26); Str(names[i], ix, r.Y + Px(10), iw, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+                float v = i == 0 ? Stats.Cpu : i == 1 ? Stats.Ram : i == 3 ? Stats.Disk : Math.Max(0, Stats.Battery); TimeSpan up = TimeSpan.FromMilliseconds(Ticks64());
+                string bigT = i == 2 ? Rate(Stats.Down) : i == 5 ? (up.Days > 0 ? up.Days + "d " : "") + up.Hours + "h " + up.Minutes + "m" : i == 4 && Stats.Battery < 0 ? "None" : (int)Math.Round(v * 100) + "%", sub = i == 0 ? "in use now" : i == 1 ? Stats.RamUsed.ToString("0.0", CultureInfo.InvariantCulture) + " GB in use" : i == 2 ? "up " + Rate(Stats.Up) : i == 3 ? Math.Round(Stats.DiskFree / 1073741824.0) + " GB free" : i == 4 ? (Stats.Battery < 0 ? "Plugged in" : Stats.Charging ? "Charging" : "On battery") : "since the last restart";
+                Str(bigT, ix - Px(1), r.Y + Px(28), iw, Px(30), 21, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); Str(sub, ix, r.Y + Px(58), iw, Px(17), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near); RectangleF q = new RectangleF(ix, r.Bottom - Px(44), iw, Px(32));
+                if (i == 0) { float top = 0.2f; foreach (float f in Stats.CpuPast) top = Math.Max(top, f); Line2(Stats.CpuPast, q, top, Sky, a, true); }
+                else if (i == 2) { float top = 20000; foreach (float f in Stats.DownPast) top = Math.Max(top, f); foreach (float f in Stats.UpPast) top = Math.Max(top, f); Line2(Stats.DownPast, q, top, Sky, a, true); Line2(Stats.UpPast, q, top, Amber, a, false); }
+                else if (i < 5) { RectangleF m = new RectangleF(ix + Px(1), r.Bottom - Px(22), iw - Px(2), Px(6)); Card2(m, Px(3), Color.FromArgb(40, 255, 255, 255), a); m.Width = Math.Max(m.Height, m.Width * Math.Min(1, v)); Card2(m, Px(3), i == 1 ? Pink : i == 3 ? Amber : Level(Stats.Charging ? 1 : v), a); }
+            }
+        }
+        [DllImport("kernel32.dll", EntryPoint = "GetTickCount64")] static extern ulong Ticks64x();
+        static double Ticks64() { try { return Ticks64x(); } catch { return Environment.TickCount & int.MaxValue; } }
+        void WideMusic(float x, float y, float w, float end, float a)
+        {
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(176, 255, 255, 255), line = Color.FromArgb(20, 255, 255, 255); Song now = seen; float h = end - y, lw = Px(206); Color warm = now != null && now.Art != null ? Tone(now.Art, acc) : acc; RectangleF l = new RectangleF(x, y, lw, h), rr = new RectangleF(x + lw + Px(8), y, w - lw - Px(8), h); Plain(l, -1, a, line); Plain(rr, -1, a, line);
+            using (GraphicsPath p = Round(l, Px(16))) using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(l, 2, 2), A(a, Color.FromArgb(130, warm)), A(a, Color.FromArgb(8, warm)), 90f)) G.FillPath(b, p);
+            float art = Math.Min(Px(122), h - Px(128)); RectangleF q = new RectangleF(x + (lw - art) / 2, y + Px(14), art, art); if (Settings.NotchMusic == 1) Record.Draw(G, now, q, a, acc); else NowPlaying.DrawArt(G, now ?? new Song(), q, Px(18), a * (now == null ? 0.6f : 1), acc); float ty = q.Bottom + Px(8);
+            Str(now == null ? "Nothing playing" : now.Title, x + Px(12), ty, lw - Px(24), Px(21), 14, FontStyle.Bold, A(a, Color.White), StringAlignment.Center); Str(now == null ? "" : now.Artist, x + Px(12), ty + Px(20), lw - Px(24), Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Center); for (int i = 0; i < 3; i++) SongKey(i, x + lw / 2 + (i - 1) * Px(48), l.Bottom - Px(32), i == 1 ? Px(42) : Px(32), a, now);
+            bool words = now != null && Lyrics.Has && !now.Phone; float gh = Settings.MusicBars ? Px(46) : 0, top = y + Px(12), room = h - gh - Px(20), step = room / 5;
+            if (words) for (int i = -2; i <= 2; i++) { string t = Lyrics.Line(i); if (t == "" && i != 0) continue; if (t == "") t = "\u266A"; float fs = i == 0 ? 17 : 13; while (fs > 11 && TextW(t, fs, i == 0 ? FontStyle.Bold : FontStyle.Regular) > rr.Width - Px(32)) fs -= 0.5f; Str(t, rr.X + Px(16), top + (i + 2) * step, rr.Width - Px(32), step, fs, i == 0 ? FontStyle.Bold : FontStyle.Regular, A(a, i == 0 ? Color.White : Color.FromArgb(Math.Abs(i) == 1 ? 130 : 70, 255, 255, 255)), StringAlignment.Near); }
+            else Str(now == null ? "Lyrics show up here while a song plays" : now.Phone ? "No lyrics for songs on the phone" : Lyrics.State != "" ? Lyrics.State : "No lyrics for this song", rr.X + Px(16), top, rr.Width - Px(32), room, 14, FontStyle.Regular, A(a, dim), StringAlignment.Center);
+            if (gh > 0) Loudness.Graph(G, new RectangleF(rr.X + Px(16), rr.Bottom - gh - Px(4), rr.Width - Px(32), gh - Px(6)), 36, A(a, acc), A(a, Theme.Second(acc)));
+        }
+        void WideControls(float x, float y, float w, float end, float a)
+        {
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(176, 255, 255, 255); float g = Px(8), cw2 = (w - g * 3) / 4, th = Px(54); Color onAcc = acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Color.White;
+            for (int i = 0; i < 8; i++)
+            {
+                int st = Switches.State(i); bool lit = st == 1; RectangleF t = tiles[i] = new RectangleF(x + i % 4 * (cw2 + g), y + i / 4 * (th + g), cw2, th); Card2(t, Px(16), lit ? Color.FromArgb(hotTile == i ? 128 : 92, acc) : Color.FromArgb(hotTile == i ? 42 : 14, 255, 255, 255), a); RectangleF o = new RectangleF(t.X + Px(9), t.Y + (th - Px(34)) / 2, Px(34), Px(34)); Card2(o, Px(17), lit ? acc : Color.FromArgb(34, 255, 255, 255), a);
+                Switches.Icon(G, i, RectangleF.Inflate(o, -Px(8), -Px(8)), A(a * (st < 0 ? 0.45f : 1), lit ? onAcc : Color.White), st, Dpi); string say = i == 6 ? (st == 0 ? "Muted" : st < 0 ? "Not here" : "On") : Switches.Label(i); if (say == Switches.Names[i]) say = st < 0 ? "Not here" : lit ? "On" : "Off"; Str(Switches.Names[i], o.Right + Px(7), t.Y + Px(10), t.Right - o.Right - Px(10), Px(17), 12, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); Str(say, o.Right + Px(7), t.Y + Px(27), t.Right - o.Right - Px(10), Px(16), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+            }
+            y += (th + g) * 2 + Px(4); int n = Settings.NightOn ? 3 : 2; float sh = Math.Min(Px(38), (end - y - g * (n - 1)) / n); string[] what = { "Brightness", "Volume", "Night light" };
+            for (int i = 0; i < n; i++)
+            {
+                float val = i == 0 ? Brightness.Level : i == 1 ? volume : Math.Max(0, Math.Min(1, (Settings.NightWarm - 10) / 90f)); RectangleF t = new RectangleF(x, y + i * (sh + g), w, sh); if (i < 2) sliders[i] = t; else nightBar = t; Card2(t, sh / 2, Color.FromArgb(22, 255, 255, 255), a); Color fill = i == 2 ? Color.FromArgb(255, 170, 84) : acc, ink = i == 2 ? Color.FromArgb(14, 16, 26) : onAcc;
+                if (val >= 0) { RectangleF f = t; f.Width = Math.Max(sh, t.Width * val); Card2(f, sh / 2, fill, a); } RectangleF gl = new RectangleF(t.X + Px(7), t.Y + (sh - Px(24)) / 2, Px(24), Px(24)); Color ic = A(a * (val < 0 ? 0.4f : 1), val < 0 ? Color.White : ink); if (i == 2) Switches.Icon(G, 7, RectangleF.Inflate(gl, -Px(4), -Px(4)), ic, 1, Dpi); else Glyph(i == 0 ? 8 : 9, gl, ic);
+                Str(what[i] + (val < 0 ? ": not available" : "   " + (i == 2 ? Settings.NightWarm : (int)Math.Round(val * 100)) + "%"), t.X, t.Y, t.Width - Px(16), sh, 12, FontStyle.Bold, A(a, val > 0.80f ? ink : Color.White), StringAlignment.Far);
+            }
+        }
+
         // Draws everything, or with draw = false only measures how tall it is.
         float Lay(bool draw, float a)
         {
+            if (Broad) return LayWide(draw, a);
             bool v = side != 0;
             Color acc = Theme.Current.Accent, second = Theme.Second(acc), dim = Soft;
             bool isle = Settings.Isle && !v;
@@ -3643,7 +3978,8 @@ namespace SKDock
             if (DateTime.Now < celebrate) { celebrate = DateTime.MinValue; dirty = true; return; }
             if (open < 0.9f) return;
             Point at = new Point(e.X, e.Y - (int)top1);
-            if (page > 0) { if (e.Button == MouseButtons.Left) PageClick(PageHit(at)); return; }
+            if (Broad) { int wk = WideHit(at); if (wk >= 0) { if (e.Button == MouseButtons.Left) WideClick(wk); dirty = true; return; } }
+            if (page > 0 && page != 7) { if (e.Button == MouseButtons.Left) PageClick(PageHit(at)); return; }
             if (Settings.NotchSwitches)
                 for (int i = 0; i < 8; i++)
                     if (tiles[i].Contains(at))
@@ -3694,8 +4030,9 @@ namespace SKDock
             {
                 for (int i = 0; i < 2; i++)
                     if (RectangleF.Inflate(sliders[i], Settings.Isle && side == 0 ? 0 : Px(8), Settings.Isle && side == 0 ? Px(3) : Px(12)).Contains(at)) { drag = i; Slide(e.X); return; }
-                if (Settings.NightOn && Settings.NotchSwitches && page == 0 && nightBar.Width > 0 && RectangleF.Inflate(nightBar, Px(8), Px(10)).Contains(at)) { drag = 3; Slide(e.X); return; }
+                if (Settings.NightOn && Settings.NotchSwitches && (page == 0 || page == 7) && nightBar.Width > 0 && RectangleF.Inflate(nightBar, Px(8), Px(10)).Contains(at)) { drag = 3; Slide(e.X); return; }
                 if (Settings.PhoneOn && page == 0 && PhoneLink.Vol >= 0 && PhoneLink.State >= 2 && RectangleF.Inflate(phoneVol, Px(8), Px(8)).Contains(at)) { drag = 2; Slide(e.X); return; }
+                if (Broad && WideHit(at) >= 0) return;
                 if (RectangleF.Inflate(progress, Px(3), Px(4)).Contains(at)) return;
                 foreach (RectangleF q in buttons) if (q.Contains(at)) return;
                 if (page > 0 && (PageHit(at) >= 0 || listBox.Contains(at))) return;
@@ -4179,7 +4516,7 @@ namespace SKDock
         }
         protected int P(float v) { return (int)Math.Round(v * D); }
         protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80; return p; } }
-        protected abstract void Paint2(Graphics g); protected abstract void Click2(Point p); protected virtual void Beat2() { }
+        protected abstract void Paint2(Graphics g); protected abstract void Click2(Point p); protected virtual void Beat2() { } protected int Pace = 200;
 
         protected DockPanel(Rectangle bell, string title, float tall)
         {
@@ -4203,7 +4540,7 @@ namespace SKDock
         {
             if (closing) { Opacity = Math.Max(0, Opacity - 0.2); if (Opacity <= 0) { tick.Stop(); Close(); } return; }
             if (Opacity < 1) { Opacity = Math.Min(1, Opacity + 0.14); return; }
-            tick.Interval = 200; Beat2();
+            if (tick.Interval != Pace) tick.Interval = Pace; Beat2();
         }
         protected void Shut() { if (closing) return; closing = true; if (open == this) { open = null; closedAt = Environment.TickCount; closedType = GetType(); } tick.Interval = 15; }
         protected override void OnDeactivate(EventArgs e) { Shut(); }
@@ -4255,6 +4592,8 @@ namespace SKDock
     {
         RectangleF clear, foot; List<Notice> show; int beats; long seen;
         public NoticePanel(Rectangle at) : base(at, "SKDock Notifications", 118 + Math.Max(1, Math.Min(5, Notices.All.Count)) * 86) { show = Notices.All; long.TryParse(Settings.BellSeen, out seen); Notices.Seen(); Pics(); }
+        protected float Head;
+        protected NoticePanel(Rectangle at, string title, float head) : base(at, title, head + 118 + Math.Max(1, Math.Min(3, Notices.All.Count)) * 86) { Head = P(head); show = Notices.All; long.TryParse(Settings.BellSeen, out seen); Notices.Seen(); Pics(); }
         void Pics() { List<string> l = new List<string>(); foreach (Notice n in show) if (n.Target != "" && !l.Contains(n.Target)) l.Add(n.Target); Pictures(l, P(34)); }
         protected override void Beat2()
         {
@@ -4264,10 +4603,10 @@ namespace SKDock
         protected override void Paint2(Graphics g)
         {
             Color acc = Theme.Current.Accent, dim = Color.FromArgb(186, 192, 208); float m = P(16), w = Width - m * 2, rh = P(86);
-            Str(g, "Notifications", new RectangleF(m + P(4), P(12), w, P(32)), 17, FontStyle.Bold, Color.White, StringAlignment.Near);
-            clear = show.Count == 0 ? RectangleF.Empty : new RectangleF(Width - m - P(84), P(14), P(84), P(28)); if (show.Count > 0) Pill(g, clear, "Clear all");
+            Str(g, "Notifications", new RectangleF(m + P(4), Head + P(12), w, P(32)), 17, FontStyle.Bold, Color.White, StringAlignment.Near);
+            clear = show.Count == 0 ? RectangleF.Empty : new RectangleF(Width - m - P(84), Head + P(14), P(84), P(28)); if (show.Count > 0) Pill(g, clear, "Clear all");
             foot = new RectangleF(m, Height - P(46), w, P(34)); Pill(g, foot, "Open Windows notifications");
-            ListBox2 = new RectangleF(m, P(54), w, foot.Y - P(8) - P(54)); Most = Math.Max(0, show.Count * rh - ListBox2.Height); Scroll2 = Math.Max(0, Math.Min(Most, Scroll2));
+            ListBox2 = new RectangleF(m, Head + P(54), w, foot.Y - P(8) - P(54) - Head); Most = Math.Max(0, show.Count * rh - ListBox2.Height); Scroll2 = Math.Max(0, Math.Min(Most, Scroll2));
             if (show.Count == 0) { Str(g, "Nothing new", ListBox2, 15, FontStyle.Regular, dim, StringAlignment.Center); return; }
             Region old = g.Clip; g.SetClip(ListBox2, CombineMode.Intersect);
             for (int i = 0; i < show.Count; i++)
@@ -4302,6 +4641,85 @@ namespace SKDock
             }
         }
     }
+
+    // The clock opens this: a month to leaf through, with the notifications under it.
+    class CalendarPanel : NoticePanel
+    {
+        int off; RectangleF back3, next3, today3;
+        public CalendarPanel(Rectangle at) : base(at, "SKDock Calendar", 322) { }
+        void Arrow(Graphics g, RectangleF r, int dir)
+        {
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(r.Contains(Mouse2) ? 72 : 30, 255, 255, 255))) g.FillEllipse(b, r); float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, k = P(4);
+            using (Pen p = new Pen(Color.White, 1.9f * D)) { p.StartCap = p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round; g.DrawLines(p, new PointF[] { new PointF(cx - dir * k * 0.55f, cy - k), new PointF(cx + dir * k * 0.55f, cy), new PointF(cx - dir * k * 0.55f, cy + k) }); }
+        }
+        protected override void Paint2(Graphics g)
+        {
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(186, 192, 208); DateTime now = DateTime.Now, first = new DateTime(now.Year, now.Month, 1).AddMonths(off); float m = P(16), w = Width - m * 2;
+            Str(g, now.ToString(Settings.Hours24 ? "HH:mm" : "h:mm tt"), new RectangleF(m + P(4), P(10), w * 0.5f, P(34)), 24, FontStyle.Bold, Color.White, StringAlignment.Near); Str(g, now.ToString("dddd, d MMMM"), new RectangleF(m + w * 0.4f, P(12), w * 0.6f - P(4), P(32)), 13, FontStyle.Regular, dim, StringAlignment.Far);
+            next3 = new RectangleF(Width - m - P(30), P(52), P(28), P(28)); back3 = new RectangleF(next3.X - P(34), next3.Y, P(28), P(28)); Arrow(g, next3, 1); Arrow(g, back3, -1); today3 = off == 0 ? RectangleF.Empty : new RectangleF(back3.X - P(72), next3.Y, P(64), P(28)); if (off != 0) Pill(g, today3, "Today");
+            Str(g, first.ToString("MMMM yyyy"), new RectangleF(m + P(4), P(50), w * 0.55f, P(32)), 16, FontStyle.Bold, Color.White, StringAlignment.Near); int lead = ((int)first.DayOfWeek + 6) % 7; float cw = w / 7, y = P(88), rh = P(34);
+            for (int i = 0; i < 7; i++) Str(g, "MTWTFSS".Substring(i, 1), new RectangleF(m + i * cw, y, cw, P(20)), 11.5f, FontStyle.Bold, dim, StringAlignment.Center); y += P(22); float round = P(30);
+            for (int i = 0; i < 42; i++)
+            {
+                DateTime d = first.AddDays(i - lead); RectangleF c = new RectangleF(m + i % 7 * cw, y + i / 7 * rh, cw, rh); bool mine = d.Month == first.Month, me = d.Date == now.Date; RectangleF o = new RectangleF(c.X + (cw - round) / 2, c.Y + (rh - round) / 2, round, round);
+                if (me) using (SolidBrush b = new SolidBrush(acc)) g.FillEllipse(b, o); else if (mine && c.Contains(Mouse2)) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillEllipse(b, o);
+                Str(g, d.Day.ToString(), c, 13, me ? FontStyle.Bold : FontStyle.Regular, me ? (acc.GetBrightness() > 0.55f ? Color.FromArgb(14, 16, 26) : Color.White) : mine ? Color.White : Color.FromArgb(70, 255, 255, 255), StringAlignment.Center);
+            }
+            using (Pen p = new Pen(Color.FromArgb(34, 255, 255, 255), Math.Max(1, D))) g.DrawLine(p, m, Head + P(4), m + w, Head + P(4)); base.Paint2(g);
+        }
+        protected override void OnMouseWheel(MouseEventArgs e) { if (e.Y < Head) { off += e.Delta > 0 ? -1 : 1; Invalidate(); } else base.OnMouseWheel(e); }
+        protected override void Click2(Point p) { if (back3.Contains(p)) off--; else if (next3.Contains(p)) off++; else if (today3.Contains(p)) off = 0; else { base.Click2(p); return; } Invalidate(); }
+    }
+
+    // The music pill opens this: the song on a record. Lift the needle off to pause, put it back to play.
+    class MusicPanel : DockPanel
+    {
+        readonly RectangleF[] keys = new RectangleF[3]; RectangleF bar; float arm = 4; bool held, moved; Point from;
+        public MusicPanel(Rectangle at) : base(at, "SKDock Music", 508) { Pace = 33; }
+        Song Now2 { get { return NowPlaying.Current; } }
+        PointF Pivot { get { return new PointF(P(318), P(62)); } }
+        PointF Tip(float deg) { double a = deg * Math.PI / 180; return new PointF(Pivot.X - (float)Math.Sin(a) * P(154), Pivot.Y + (float)Math.Cos(a) * P(154)); }
+        protected override void Beat2()
+        {
+            Song n = Now2; if (!held) { float to = n != null && n.Playing ? 32 + 12 * (n.Len > 0 ? (float)Math.Min(1, NowPlaying.Where(n) / n.Len) : 0) : 4; arm += (to - arm) * 0.22f; } Invalidate();
+        }
+        protected override void Paint2(Graphics g)
+        {
+            Color acc = Theme.Current.Accent, dim = Color.FromArgb(190, 196, 212); Song n = Now2; float m = P(18), w = Width - m * 2;
+            using (GraphicsPath p = new GraphicsPath()) { RectangleF gl = new RectangleF(P(-30), P(-20), P(370), P(370)); p.AddEllipse(gl); using (PathGradientBrush b = new PathGradientBrush(p)) { b.CenterColor = Color.FromArgb(70, acc); b.SurroundColors = new Color[] { Color.FromArgb(0, acc) }; g.FillPath(b, p); } }
+            RectangleF disc = new RectangleF(P(32), P(36), P(226), P(226)); Record.Draw(g, n, disc, 1, acc);
+            PointF a0 = Pivot, a1 = Tip(arm); float dx = (a1.X - a0.X) / P(154), dy = (a1.Y - a0.Y) / P(154);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillEllipse(b, a0.X - P(23), a0.Y - P(23), P(46), P(46)); using (SolidBrush b = new SolidBrush(Color.FromArgb(58, 62, 78))) g.FillEllipse(b, a0.X - P(15), a0.Y - P(15), P(30), P(30));
+            using (Pen p = new Pen(Color.FromArgb(90, 0, 0, 0), P(6))) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, a0.X + P(3), a0.Y + P(4), a1.X + P(3), a1.Y + P(4)); }
+            using (Pen p = new Pen(Color.FromArgb(222, 226, 238), P(4))) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, a0.X - dx * P(22), a0.Y - dy * P(22), a1.X, a1.Y); } using (Pen p = new Pen(Color.FromArgb(150, 156, 176), P(10))) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, a0.X - dx * P(22), a0.Y - dy * P(22), a0.X - dx * P(14), a0.Y - dy * P(14)); }
+            using (Pen p = new Pen(held || Near(Mouse2) ? Theme.Mix(acc, Color.White, 0.35f) : acc, P(11))) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, a1.X - dx * P(14), a1.Y - dy * P(14), a1.X, a1.Y); } using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, a0.X - P(5), a0.Y - P(5), P(10), P(10));
+
+            float y = P(276); Str(g, n == null ? "Nothing playing" : n.Title, new RectangleF(m, y, w, P(26)), 17, FontStyle.Bold, Color.White, StringAlignment.Center); Str(g, n == null ? "Play something and it lands on the record" : n.Artist + (n.Phone ? "  \u00B7  Phone" : ""), new RectangleF(m, y + P(25), w, P(20)), 12.5f, FontStyle.Regular, dim, StringAlignment.Center); y += P(54);
+            bool words = n != null && !n.Phone && Lyrics.Has; for (int i = 0; i < 2; i++) { string t = words ? Lyrics.Line(i) : i == 0 && n != null && !n.Phone ? Lyrics.State : ""; if (words && i == 0 && t == "") t = "\u266A"; Str(g, t, new RectangleF(m, y + i * P(24), w, P(24)), i == 0 && words ? 14.5f : 12.5f, i == 0 && words ? FontStyle.Bold : FontStyle.Regular, i == 0 && words ? Theme.Mix(acc, Color.White, 0.45f) : Color.FromArgb(120, 255, 255, 255), StringAlignment.Center); }
+            y += P(56); bar = RectangleF.Empty;
+            if (n != null && n.Len > 0) { double at = NowPlaying.Where(n); bar = new RectangleF(m + P(40), y, w - P(80), P(18)); Record.Progress(g, bar, (float)(at / n.Len), n.Playing, acc, Color.FromArgb(56, 255, 255, 255), D); Str(g, Record.Clock(at), new RectangleF(m, y, P(36), P(18)), 11, FontStyle.Regular, dim, StringAlignment.Near); Str(g, Record.Clock(n.Len), new RectangleF(m + w - P(36), y, P(36), P(18)), 11, FontStyle.Regular, dim, StringAlignment.Far); }
+            y = Height - P(70); float cx = Width / 2f; for (int i = 0; i < 3; i++)
+            {
+                float s2 = i == 1 ? P(52) : P(40); RectangleF k = keys[i] = new RectangleF(cx + (i - 1) * P(68) - s2 / 2, y + (P(52) - s2) / 2, s2, s2); bool hv = k.Contains(Mouse2); using (SolidBrush b = new SolidBrush(i == 1 ? (hv ? Theme.Mix(acc, Color.White, 0.75f) : Color.White) : Color.FromArgb(hv ? 72 : 28, 255, 255, 255))) g.FillEllipse(b, k); float q = s2 * 0.16f, kx = k.X + s2 / 2, ky = k.Y + s2 / 2;
+                using (SolidBrush b = new SolidBrush(i == 1 ? Color.FromArgb(14, 16, 26) : Color.White))
+                    if (i == 1 && n != null && n.Playing) { g.FillRectangle(b, kx - q, ky - q * 1.1f, q * 0.68f, q * 2.2f); g.FillRectangle(b, kx + q * 0.32f, ky - q * 1.1f, q * 0.68f, q * 2.2f); }
+                    else { int dir = i == 0 ? -1 : 1; g.FillPolygon(b, new PointF[] { new PointF(kx - dir * q * 0.8f, ky - q * 1.15f), new PointF(kx + dir * q * 1.1f, ky), new PointF(kx - dir * q * 0.8f, ky + q * 1.15f) }); if (i != 1) g.FillRectangle(b, kx + (dir > 0 ? q * 1.05f : -q * 1.45f), ky - q * 1.1f, q * 0.4f, q * 2.2f); }
+            }
+        }
+        bool Near(Point p) { PointF a = Pivot, b = Tip(arm); float vx = b.X - a.X, vy = b.Y - a.Y, t = Math.Max(0.3f, Math.Min(1.05f, ((p.X - a.X) * vx + (p.Y - a.Y) * vy) / (vx * vx + vy * vy))), ex = a.X + vx * t - p.X, ey = a.Y + vy * t - p.Y; return ex * ex + ey * ey < P(15) * P(15); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left && Now2 != null && Near(e.Location)) { held = true; moved = false; from = e.Location; } }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e); if (!held) { Cursor = Near(e.Location) ? Cursors.Hand : Cursors.Default; return; }
+            if (!moved && Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y) < P(5)) return; moved = true; arm = Math.Max(0, Math.Min(46, (float)(Math.Atan2(Pivot.X - e.X, Math.Max(1, e.Y - Pivot.Y)) * 180 / Math.PI))); Invalidate();
+        }
+        protected override void Click2(Point p)
+        {
+            Song n = Now2; if (held) { held = false; if (n != null && (!moved || n.Playing != arm > 21)) NowPlaying.Command(1); return; }
+            for (int i = 0; i < 3; i++) if (keys[i].Contains(p)) { NowPlaying.Command(i); return; } if (n != null && n.Len > 0 && RectangleF.Inflate(bar, P(4), P(6)).Contains(p)) NowPlaying.Seek(n.Len * Math.Max(0, Math.Min(1, (p.X - bar.X) / bar.Width)));
+        }
+    }
+
 
     // ---------------------------------------------------------------- Apps that keep running out of sight, like behind the little arrow in Windows' taskbar
     class Quiet { public string Name, Exe, Tip = ""; public long Bytes; public bool System; public List<int> Ids = new List<int>(); public RectangleF Rect, Cross; }
@@ -4872,6 +5290,7 @@ namespace SKDock
                 Settings.GitName = Regex.IsMatch(v, "^[A-Za-z0-9-]{1,39}$") ? v : ""; Settings.Save(); GitHub.Again(); App.Me.Apply(true);
             });
         }
+        public static void Name2() { For("Your name", "What should the notch call you?", Settings.NotchName, delegate(string v) { Settings.NotchName = v.Length > 24 ? v.Substring(0, 24) : v; Settings.Save(); App.Me.Apply(true); }); }
         public static void City() { For("Weather", "Which city?", Settings.WeatherCity, delegate(string v) { Settings.WeatherCity = v; Settings.WeatherSpot = ""; if (v != "" && !Desk.Has("weather")) Desk.Toggle("weather"); App.Me.Apply(true); }); }
     }
 
@@ -7158,7 +7577,7 @@ namespace SKDock
     }
 
     // ---------------------------------------------------------------- Details behind the Wi-Fi and Bluetooth switches
-    class NetRow { public string Name, Note = "", Profile = ""; public int Signal = -1, Battery = -1; public bool On, Known, Locked; }
+    class NetRow { public string Name, Note = "", Profile = ""; public int Signal = -1, Battery = -1; public bool On, Known, Locked, Le; public string Mac = ""; public int Kind; }
 
     static class Details
     {
@@ -7280,7 +7699,7 @@ namespace SKDock
                 {
                     if (d.paired == 0 && d.connected == 0) continue;
                     string mac = (d.address & 0xFFFFFFFFFFFFL).ToString("X12");
-                    have.Add(mac); rows.Add(Device(d.name, mac, d.connected != 0, (int)(d.kind >> 8 & 31)));
+                    have.Add(mac); NetRow c = Device(d.name, mac, d.connected != 0, (int)(d.kind >> 8 & 31)); c.Mac = mac; c.Kind = (int)(d.kind >> 8 & 31); rows.Add(c);
                 } while (Native.BluetoothFindNextDevice(f, ref d));
                 Native.BluetoothFindDeviceClose(f);
             }
@@ -7330,9 +7749,58 @@ namespace SKDock
                 if (dev == null) continue;
                 string mac = ((ulong)le.GetProperty("BluetoothAddress").GetValue(dev, null)).ToString("X12");
                 bool on = Convert.ToInt32(le.GetProperty("ConnectionStatus").GetValue(dev, null)) == 1;
-                if (!have.Contains(mac)) { have.Add(mac); rows.Add(Device(info.GetProperty("Name").GetValue(o, null) as string, mac, on, 0)); }
+                if (!have.Contains(mac)) { have.Add(mac); NetRow c = Device(info.GetProperty("Name").GetValue(o, null) as string, mac, on, 0); c.Mac = mac; c.Le = true; rows.Add(c); }
                 IDisposable x = dev as IDisposable; if (x != null) x.Dispose();
             }
+        }
+
+        // Connect, disconnect and remove. Headphones and speakers are asked through Windows' own sound driver, as the sound settings do;
+        // anything else can be let go through the Bluetooth radio, and comes back by itself when it is used.
+        public static volatile string Working = "", WorkingOn = ""; public static void Work(string mac, string what) { WorkingOn = what; Working = mac; }
+        public static void Link(NetRow r, bool on, Action<string> say, Action again)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool asked = false; try { asked = Sound(r, on); } catch (Exception e) { Program.Log(e); }
+                if (!on) { try { if (!asked || !Until(r, false, 2500)) asked |= Drop(r.Mac); } catch (Exception e) { Program.Log(e); } }
+                bool good = asked && Until(r, on, on ? 12000 : 4000); Working = ""; Program.Note("bluetooth " + (on ? "connect" : "disconnect") + ", kind " + r.Kind + ", asked " + asked + ", done " + good);
+                say(good ? r.Name + (on ? " connected" : " disconnected") : on ? (r.Kind == 4 ? "No answer. Is " + r.Name + " on and near?" : "Connect from the device itself") : "Windows could not do that"); again();
+            });
+        }
+        public static void Forget(NetRow r, Action<string> say, Action again)
+        {
+            ThreadPool.QueueUserWorkItem(delegate { int e = -1; try { long a = Convert.ToInt64(r.Mac, 16); e = Native.BluetoothRemoveDevice(ref a); } catch (Exception x) { Program.Log(x); } Working = ""; say(e == 0 ? r.Name + " removed" : "Windows could not do that"); Thread.Sleep(600); again(); });
+        }
+        static bool Until(NetRow r, bool on, int ms)
+        {
+            int t = Environment.TickCount; while (true) { List<NetRow> l = new List<NetRow>(); Classic(l, new List<string>()); NetRow x = l.Find(delegate(NetRow q) { return q.Mac == r.Mac; }); if (x != null ? x.On == on : !on) return true; if (Environment.TickCount - t > ms) return false; Thread.Sleep(500); }
+        }
+        static bool Drop(string mac)
+        {
+            bool ok = false; Native.BTRADIO q = new Native.BTRADIO(); q.size = Marshal.SizeOf(typeof(Native.BTRADIO)); IntPtr radio, f = Native.BluetoothFindFirstRadio(ref q, out radio); if (f == IntPtr.Zero) return false;
+            do { long a = Convert.ToInt64(mac, 16); int got; if (Native.BtControl(radio, 0x41000C, ref a, 8, IntPtr.Zero, 0, out got, IntPtr.Zero)) ok = true; Native.CloseHandle(radio); } while (Native.BluetoothFindNextRadio(f, out radio));
+            Native.BluetoothFindRadioClose(f); return ok;
+        }
+        static string NameOf(Native.IMMDevice d)
+        {
+            try { Native.IPropertyStore ps; d.OpenPropertyStore(0, out ps); Native.PROPKEY k = new Native.PROPKEY(); k.set = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"); k.id = 14; Native.PROPVARIANT v = new Native.PROPVARIANT(); ps.GetValue(ref k, ref v); string s = v.kind == 31 ? Marshal.PtrToStringUni(v.data) : ""; Native.PropVariantClear(ref v); return s ?? ""; } catch { return ""; }
+        }
+        static bool Sound(NetRow r, bool on)
+        {
+            bool ok = false; object en = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"))); Native.IMMDeviceEnumerator all = (Native.IMMDeviceEnumerator)en; Native.IMMDeviceCollection list; all.EnumAudioEndpoints(2, 15, out list); uint n; list.GetCount(out n); List<string> done = new List<string>();
+            for (uint i = 0; i < n; i++)
+            {
+                try
+                {
+                    Native.IMMDevice d; list.Item(i, out d); object o; Guid g = typeof(Native.IDeviceTopology).GUID; d.Activate(ref g, 23, IntPtr.Zero, out o); Native.IConnector c; if (((Native.IDeviceTopology)o).GetConnector(0, out c) != 0) continue; string id; if (c.GetDeviceIdConnectedTo(out id) != 0 || id == null) continue;
+                    string low = id.ToLowerInvariant(); if (low.IndexOf("bth") < 0 || done.Contains(low)) continue;
+                    if (low.IndexOf(r.Mac.ToLowerInvariant()) < 0 && NameOf(d).IndexOf(r.Name, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    done.Add(low); Native.IMMDevice k; all.GetDevice(id, out k); Guid kg = typeof(Native.IKsControl).GUID; k.Activate(ref kg, 23, IntPtr.Zero, out o);
+                    Native.KSPROP p = new Native.KSPROP(); p.set = new Guid("7FA06C40-B8F6-4C7E-8556-E8C33A12E54D"); p.id = on ? 0 : 1; p.flags = 1; int got; int hr = ((Native.IKsControl)o).KsProperty(ref p, Marshal.SizeOf(typeof(Native.KSPROP)), IntPtr.Zero, 0, out got); if (hr >= 0) ok = true; else Program.Note("bluetooth sound 0x" + hr.ToString("X8"));
+                }
+                catch (Exception e) { Program.Note("bluetooth sound " + e.Message); }
+            }
+            return ok;
         }
 
         // Windows keeps the battery level that headsets and mice report as a property of the device.
@@ -7769,6 +8237,11 @@ namespace SKDock
                 Switch("Show the notch", delegate { return Settings.Notch; }, delegate(bool v) { Settings.Notch = v; });
                 Switch("Glass notch", delegate { return Settings.GlassNotch; }, delegate(bool v) { Settings.GlassNotch = v; });
                 Choice("Shape", new string[] { "Attached", "Floating" }, delegate { return Settings.NotchY > 0 ? 1 : 0; }, delegate(int v) { if (v == 0) Settings.NotchY = 0; else if (Settings.NotchY == 0) Settings.NotchY = 9; });
+                Choice("Opened notch", new string[] { "Tall", "Wide" }, delegate { return Settings.NotchLook; }, delegate(int v) { Settings.NotchLook = v; });
+                if (Settings.NotchLook == 1) Switch("Open on the tab I used last", delegate { return Settings.NotchKeep; }, delegate(bool v) { Settings.NotchKeep = v; });
+                if (Settings.NotchLook == 1) Switch("Say hi with my name and a new quote", delegate { return Settings.NotchHi; }, delegate(bool v) { Settings.NotchHi = v; });
+                if (Settings.NotchLook == 1) Button("Change my name", delegate { Ask.Name2(); });
+                Switch("Dots when an app uses the microphone or camera", delegate { return Settings.NotchPeek; }, delegate(bool v) { Settings.NotchPeek = v; });
                 Choice("Music look", new string[] { "Cover", "Record" }, delegate { return Settings.NotchMusic; }, delegate(int v) { Settings.NotchMusic = v; });
                 Switch("Lyrics on the dock's music pill", delegate { return Settings.DockLyrics; }, delegate(bool v) { Settings.DockLyrics = v; });
                 Switch("Song lyrics", delegate { return Settings.LyricsOn; }, delegate(bool v) { Settings.LyricsOn = v; });
@@ -7788,6 +8261,7 @@ namespace SKDock
                 Switch("Pop-ups for volume, charging and new songs", delegate { return Settings.Popups; }, delegate(bool v) { Settings.Popups = v; });
                 Switch("Shrink when a window is under it", delegate { return Settings.NotchTuck; }, delegate(bool v) { Settings.NotchTuck = v; });
                 Switch("Then show the time and sound graph, with a neon edge", delegate { return Settings.NotchSlim; }, delegate(bool v) { Settings.NotchSlim = v; if (v) Settings.NotchTuck = true; });
+                Switch("Show the lyrics there too, over a dimmed graph", delegate { return Settings.NotchWords; }, delegate(bool v) { Settings.NotchWords = v; });
                 Switch("Neon shows charging, low battery and notifications", delegate { return Settings.NeonState; }, delegate(bool v) { Settings.NeonState = v; });
                 Switch("Blink red at 20% battery and below", delegate { return Settings.NeonBlink; }, delegate(bool v) { Settings.NeonBlink = v; });
                 Note(delegate { return "Green while charging, red from 20% down, and this colour for a few seconds when a notification comes:"; });
@@ -9455,6 +9929,19 @@ namespace SKDock
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct BTDEVICE { public int size; public long address; public uint kind; public int connected, remembered, paired; public long seen1, seen2, used1, used2; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 248)] public string name; }
         [DllImport("bthprops.cpl", CharSet = CharSet.Unicode)] public static extern IntPtr BluetoothFindFirstDevice(ref BTSEARCH q, ref BTDEVICE d);
         [DllImport("bthprops.cpl", CharSet = CharSet.Unicode)] public static extern bool BluetoothFindNextDevice(IntPtr f, ref BTDEVICE d);
+        [DllImport("bthprops.cpl")] public static extern int BluetoothRemoveDevice(ref long address);
+        [StructLayout(LayoutKind.Sequential)] public struct BTRADIO { public int size; }
+        [DllImport("bthprops.cpl")] public static extern IntPtr BluetoothFindFirstRadio(ref BTRADIO q, out IntPtr radio);
+        [DllImport("bthprops.cpl")] public static extern bool BluetoothFindNextRadio(IntPtr f, out IntPtr radio);
+        [DllImport("bthprops.cpl")] public static extern bool BluetoothFindRadioClose(IntPtr f);
+        [DllImport("kernel32.dll", EntryPoint = "DeviceIoControl", SetLastError = true)] public static extern bool BtControl(IntPtr h, uint code, ref long address, int size, IntPtr o, int os, out int got, IntPtr ov);
+        [StructLayout(LayoutKind.Sequential)] public struct KSPROP { public Guid set; public int id, flags; }
+        [ComImport, Guid("28F54685-06FD-11D2-B27A-00A0C9223196"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IKsControl { [PreserveSig] int KsProperty(ref KSPROP p, int len, IntPtr data, int size, out int got); }
+        [ComImport, Guid("2A07407E-6497-4A18-9787-32F79BD0D98F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IDeviceTopology { [PreserveSig] int GetConnectorCount(out uint n); [PreserveSig] int GetConnector(uint i, out IConnector c); }
+        [ComImport, Guid("9C2C4058-23F5-41DE-877A-DF3AF236A09E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IConnector { [PreserveSig] int Kind(out int t); [PreserveSig] int Flow(out int f); [PreserveSig] int ConnectTo(IntPtr c); [PreserveSig] int Disconnect(); [PreserveSig] int IsConnected(out int b); [PreserveSig] int GetConnectedTo(out IntPtr c); [PreserveSig] int GetConnectorIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string s); [PreserveSig] int GetDeviceIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string s); }
         [DllImport("bthprops.cpl")] public static extern bool BluetoothFindDeviceClose(IntPtr f);
         [StructLayout(LayoutKind.Sequential)] public struct PROPVARIANT { public ushort kind, a, b, c; public IntPtr data, more; }
         [DllImport("ole32.dll")] public static extern int PropVariantClear(ref PROPVARIANT v);
@@ -9470,11 +9957,11 @@ namespace SKDock
         [DllImport("user32.dll")] public static extern bool LockWorkStation();
 
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        public interface IMMDeviceEnumerator { void EnumAudioEndpoints(int flow, int mask, out IMMDeviceCollection c); void GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); }
+        public interface IMMDeviceEnumerator { void EnumAudioEndpoints(int flow, int mask, out IMMDeviceCollection c); void GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice d); }
         [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         public interface IMMDeviceCollection { void GetCount(out uint n); void Item(uint i, out IMMDevice d); }
         [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        public interface IMMDevice { void Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+        public interface IMMDevice { void Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); void OpenPropertyStore(int mode, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore ps); }
         [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         public interface IAudioClient
         {
