@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SKDock")]
 [assembly: AssemblyDescription("Glass dock and notch for Windows")]
-[assembly: AssemblyVersion("8.3.0.0")]
+[assembly: AssemblyVersion("8.8.0.0")]
 
 namespace SKDock
 {
@@ -109,7 +109,9 @@ namespace SKDock
         public static string HelloAll = "", HelloMorning = "", HelloAfternoon = "", HelloEvening = "", HelloNight = "";   // empty: the usual greeting
         public static bool DeskMusic = true, DeskMusicIdle = false, DeskHello = true, DeskDate = true;
         public static bool DockDrag = false, DockFloat = false;
-        public static string WallFolder = "", LiveFile = ""; public static bool NoteTop = true, NoteText = true, NoteFull = false; public static int NoteSecs = 6; public static bool TodoShown = false; public static string NotchName = "SK"; public static bool NotchHi = true, NotchWords = true;      // lyrics on the thin strip
+        public static string WallFolder = "", LiveFile = ""; public static bool DockOn = true; public static bool BarGone { get { return HideTaskbar && DockOn; } }      // without the dock, Windows' taskbar is always there
+        public static string NoteRules = ""; public static int NoteDefault = 0;      // per app: 0 show, 1 only the name, 2 off
+        public static bool NoteTop = true, NoteText = true, NoteFull = false; public static int NoteSecs = 6; public static bool TodoShown = false; public static string NotchName = "SK"; public static bool NotchHi = true, NotchWords = true;      // lyrics on the thin strip
         public static int NotchLook = 1, NotchTab = 0; public static bool NotchPeek = true, NotchKeep = false;      // the opened notch: 0 tall, 1 wide
         public static int LiveKind = 0, LiveMuch = 50, LiveWhen = 0, LiveFrom = 18, LiveTo = 23; public static bool LiveSaves = false;      // live wallpaper: 0 off, 1 video, 2 snow, 3 rain, 4 fireflies, 5 stars
         public static int NotchX = 500, NotchY = 0;             // thousandths of the screen; 0 down = joined to the top edge
@@ -176,7 +178,7 @@ namespace SKDock
             if (SetupVersion < 55) { bool from54 = SetupVersion == 54; SetupVersion = from54 ? 55 : SetupVersion; StartColour = -1; if (from54) Save(); }
             if (SetupVersion < 54) { SetupVersion = 55; StartStyle = 2; Black = 1; Save(); }
             if (SetupVersion < 70) { SetupVersion = 70; Islands(); Save(); }          // from 7.0: glass pills; Settings, Dock, Layout brings the old look back
-            Clamp(ref NoteSecs, 3, 20);
+            Clamp(ref NoteSecs, 3, 20); Clamp(ref NoteDefault, 0, 2);
             if (!TodoShown) { TodoShown = true; if (!("," + DeskWidgets + ",").Contains(",todo,")) DeskWidgets = (DeskWidgets == "" ? "" : DeskWidgets + ",") + "todo"; }      // new in 8.2: shown once by itself
             Clamp(ref WaterMl, 0, 20000); Clamp(ref LyricsShift, -100, 100); Clamp(ref WaterGoal, 500, 6000); Clamp(ref WaterCup, 50, 1000); Clamp(ref NotchMusic, 0, 1); Clamp(ref StartStyle, 0, 2); Clamp(ref Black, 0, 2); Clamp(ref NightWarm, 10, 100); Clamp(ref StartTab, 0, 3);
             Clamp(ref DeskSeconds, 0, 2); Clamp(ref DeskDateStyle, 0, 8); Clamp(ref DeskDatePlace, 0, 2); Clamp(ref DeskInk, 0, 3); Clamp(ref DeskSolid, 0, 100); Clamp(ref GraphStyle, 0, 3);
@@ -197,7 +199,9 @@ namespace SKDock
             return r;
         }
 
-        public static void Save()
+        static readonly object saving = new object();
+        public static void Save() { lock (saving) Save2(); }
+        static void Save2()
         {
             List<string> o = new List<string>();
             foreach (FieldInfo f in Fields())
@@ -373,7 +377,7 @@ namespace SKDock
             };
             tray.DoubleClick += delegate { OpenSettings(); };
             tray.Visible = true;
-            if (Settings.HideTaskbar) Taskbar.Hide();
+            if (Settings.BarGone) Taskbar.Hide(); else Taskbar.Show();
             SystemEvents.SessionEnding += delegate { Taskbar.Show(); };
             tick.Interval = 1000;
             tick.Tick += delegate { try { OnTick(); } catch (Exception e) { Program.Log(e); } };
@@ -456,12 +460,18 @@ namespace SKDock
                 Tiler.Tile(false);
                 Notch.Flash(-1, Tiler.Names[Settings.TileLayout], -1);
             }
-            else if (id == 23) { if (Settings.HideTaskbar) Taskbar.Peek(); }
+            else if (id == 23) { if (Settings.BarGone) Taskbar.Peek(); }
             else if (id == 22) { Settings.AutoTile = false; tiled = false; Tiler.Undo(); Notch.Flash(-1, "Windows put back", -1); }
             else if (id == 33) Notch.Flash(-1, LiveWall.Toggle(), -1);
             else if (id == 31 || id == 32) Notch.Flash(-1, Wallpaper.Change(id == 31 ? 1 : -1), -1);
         }
         bool tiled; DateTime tiledAt;
+
+        // The dock on or off. Windows' taskbar comes back whenever the dock goes.
+        static readonly object barLock = new object();
+        // Explorer can take a moment to answer, so the taskbar is moved in the background; the last wish counts.
+        static void Bar() { ThreadPool.QueueUserWorkItem(delegate { lock (barLock) { try { if (Settings.BarGone) Taskbar.Hide(); else Taskbar.Show(); } catch (Exception e) { Program.Log(e); } } }); }
+        public void Turn(bool on) { Settings.DockOn = on; Bar(); if (!on) DockPanel.ShutAll(); }
 
         public void AddSettings(ToolStripItemCollection items)
         {
@@ -485,10 +495,11 @@ namespace SKDock
             Check(items, "Hide Windows taskbar", Settings.HideTaskbar, delegate
             {
                 Settings.HideTaskbar = !Settings.HideTaskbar;
-                if (Settings.HideTaskbar) Taskbar.Hide(); else Taskbar.Show();
+                if (Settings.BarGone) Taskbar.Hide(); else Taskbar.Show();
             });
+            Check(items, "Show the dock", Settings.DockOn, delegate { Turn(!Settings.DockOn); });
             items.Add(new ToolStripSeparator());
-            if (Settings.HideTaskbar) items.Add("Show Windows taskbar for 10 seconds", null, delegate { Taskbar.Peek(); });
+            if (Settings.BarGone) items.Add("Show Windows taskbar for 10 seconds", null, delegate { Taskbar.Peek(); });
             items.Add("Arrange windows", null, delegate { Key(21); });
             items.Add("Put windows back", null, delegate { Key(22); });
             if (Settings.WallFolder != "") items.Add("Next wallpaper", null, delegate { Key(31); });
@@ -561,9 +572,12 @@ namespace SKDock
             Charging = p.PowerLineStatus == PowerLineStatus.Online;
         }
 
+        public static volatile int Link = -1;                  // 0 no network, 1 cable or USB, 2 Wi-Fi
+        // The name of the network in use, or the nearest thing that is known about it.
+        public static string NetName { get { return Link == 0 ? "Not connected" : Link == 1 ? "Ethernet" : Switches.Network != "" ? Switches.Network : Link == 2 ? "Wi-Fi" : "Network"; } }
         static void Net()
         {
-            long d = 0, u = 0;
+            long d = 0, u = 0; int link = 0;
             try
             {
                 foreach (NetworkInterface n in NetworkInterface.GetAllNetworkInterfaces())
@@ -571,11 +585,13 @@ namespace SKDock
                     if (n.OperationalStatus != OperationalStatus.Up) continue;
                     if (n.NetworkInterfaceType != NetworkInterfaceType.Wireless80211 && n.NetworkInterfaceType != NetworkInterfaceType.Ethernet) continue;
                     if (n.GetIPProperties().GatewayAddresses.Count == 0) continue;   // skip virtual adapters
+                    link = n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 2 : Math.Max(link, 1);
                     IPv4InterfaceStatistics s = n.GetIPv4Statistics();
                     d += s.BytesReceived; u += s.BytesSent;
                 }
             }
             catch { return; }
+            Link = link;
             int now = Environment.TickCount;
             float t = Math.Max(1, now - netAt) / 1000f;
             if (lastDown >= 0) { Down = Math.Max(0, (d - lastDown) / t); Up = Math.Max(0, (u - lastUp) / t); }
@@ -1116,7 +1132,7 @@ namespace SKDock
             foreach (string p in Settings.Pins) pins.Add(MakePin(p));
             iconSize = (int)Math.Ceiling(Settings.IconSize * Dpi * (1 + Peak));
             Compose(others);
-            SetShown(true);
+            visible = Settings.DockOn; if (visible) SetShown(true); else shown = 0;
             StartFrames();
             App.Background("SKDock windows", ApartmentState.STA, 400, delegate { Scan(); });
         }
@@ -1413,6 +1429,7 @@ namespace SKDock
         // Work area without the dock, for tiling.
         public static Rectangle WithoutDock(Rectangle a)
         {
+            if (!Settings.DockOn) return Rectangle.Intersect(a, Screen.PrimaryScreen.WorkingArea);
             switch (Settings.Edge)
             {
                 case 1: return Rectangle.FromLTRB(restNow.Right, a.Top, a.Right, a.Bottom);
@@ -1460,7 +1477,7 @@ namespace SKDock
                 double k = 0.5 - 0.42 * Math.Cos(demo * Math.PI * 2);
                 c = upright ? new Point(plateRest.X + plateRest.Width / 2, plateRest.Y + (int)(plateRest.Height * k)) : new Point(plateRest.X + (int)(plateRest.Width * k), plateRest.Y + plateRest.Height / 2);
             }
-            if (Settings.HideTaskbar) Taskbar.KeepHidden();
+            if (Settings.BarGone) Taskbar.KeepHidden();
             bool full = Shell.IsFullScreen(lastForeground = Current());
             ActiveEdge.Set(lastForeground);
             bool covered = Settings.HideMode == 2 || (Settings.HideMode == 1 && Shell.Covers(lastForeground, plateRest));
@@ -1474,7 +1491,7 @@ namespace SKDock
             bool atEdge = Math.Abs(far) <= 2 && (upright ? c.Y >= plateRest.Top && c.Y <= plateRest.Bottom : c.X >= plateRest.Left && c.X <= plateRest.Right);
             if (!acting) Previews(c, over);
             if (preview != null && preview.Shown2) over = over || preview.Bounds.Contains(c);
-            bool want = !full && (!covered || over || atEdge || App.MenuOpen || dragging || carried);
+            bool want = Settings.DockOn && !full && (!covered || over || atEdge || App.MenuOpen || dragging || carried);
             if (over && shown < 0.5f && !atEdge && covered) want = false;
 
             float shownGoal = want ? 1 : 0, zoomGoal = over && want && !App.MenuOpen && !carried && held == null ? 1 : 0;
@@ -2528,14 +2545,57 @@ namespace SKDock
         }
     }
 
+    // The apps that send notifications, and what the user wants from each. Windows keeps a list of them; apps seen here are remembered too.
+    static class NoteApps
+    {
+        public class One { public string Id, Name; }
+        static readonly Dictionary<string, string> seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); static bool read; static int busy;
+        public static volatile List<One> All = new List<One>(); public static volatile bool Ready;
+        static string File2 { get { return Path.Combine(Settings.Dir, "noteapps.txt"); } }
+        static string Key(string id, string name) { return (string.IsNullOrEmpty(id) ? name : id).Replace("|", "").Replace("=", ""); }
+        static void Load() { if (read) return; read = true; try { if (File.Exists(File2)) foreach (string l in File.ReadAllLines(File2, Encoding.UTF8)) { int t = l.IndexOf('\t'); if (t > 0) seen[l.Substring(0, t)] = l.Substring(t + 1); } } catch { } }
+        public static void Saw(List<Notice> l)
+        {
+            bool fresh = false; lock (seen) { Load(); foreach (Notice n in l) { string k = Key(n.Target, n.App); if (k != "" && !seen.ContainsKey(k)) { seen[k] = n.App; fresh = true; } }
+                if (fresh) try { StringBuilder b = new StringBuilder(); foreach (KeyValuePair<string, string> x in seen) b.Append(x.Key).Append('\t').Append(x.Value).Append("\r\n"); File.WriteAllText(File2, b.ToString(), Encoding.UTF8); } catch { } }
+        }
+        public static int Rule(string id, string name)
+        {
+            string k = Key(id, name); foreach (string x in Settings.NoteRules.Split('|')) { int e = x.LastIndexOf('='); if (e > 0 && x.Substring(0, e).Equals(k, StringComparison.OrdinalIgnoreCase)) return x[x.Length - 1] - '0'; } return Settings.NoteDefault;
+        }
+        public static void Set(string id, int rule)
+        {
+            List<string> l = new List<string>(); foreach (string x in Settings.NoteRules.Split('|')) { int e = x.LastIndexOf('='); if (e > 0 && !x.Substring(0, e).Equals(id, StringComparison.OrdinalIgnoreCase)) l.Add(x); } if (rule != Settings.NoteDefault) l.Add(id + "=" + rule); Settings.NoteRules = string.Join("|", l.ToArray());
+        }
+        // Names come from Windows' own list of apps, so this needs a thread of its own.
+        public static void Find(Action done)
+        {
+            if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return;
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    Dictionary<string, string> have = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); lock (seen) { Load(); foreach (KeyValuePair<string, string> x in seen) have[x.Key] = x.Value; }
+                    List<string> ids = new List<string>(); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings")) if (k != null) ids.AddRange(k.GetSubKeyNames());
+                    foreach (string id in ids) { string q = Key(id, ""); if (q == "" || have.ContainsKey(q)) continue; string n = Shell.AppName(id); if (!string.IsNullOrEmpty(n)) have[q] = n; }
+                    List<One> l = new List<One>(); foreach (KeyValuePair<string, string> x in have) { One o = new One(); o.Id = x.Key; o.Name = x.Value; l.Add(o); } l.Sort(delegate(One a, One b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); }); All = l;
+                }
+                catch (Exception e) { Program.Log(e); }
+                Ready = true; busy = 0; done();
+            });
+            t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start();
+        }
+    }
+
     // ---------------------------------------------------------------- A notification that grows out of the notch
-    class BannerCard { public string App = "", Note = "", Title = "", Text = "", Target = ""; public IntPtr Win; public Notice From; public bool Agent; public Bitmap Pic; }
+    class BannerCard { public string App = "", Note = "", Title = "", Text = "", Target = ""; public IntPtr Win; public Notice From; public bool Agent, Hide; public Bitmap Pic; }
     class Banner : GlassWindow
     {
         static Banner me; static readonly List<BannerCard> wait = new List<BannerCard>();
         static void Put(BannerCard c) { lock (wait) { wait.Add(c); if (wait.Count > 12) wait.RemoveAt(0); } try { App.Me.Later(new Action(Next)); } catch { } }
-        public static void Add(Notice n) { if (!Settings.NoteTop) return; BannerCard c = new BannerCard(); c.App = n.App; c.Title = n.Title; c.Text = n.Text; c.Target = n.Target; c.From = n; Put(c); }
+        public static void Add(Notice n, int rule) { if (!Settings.NoteTop) return; BannerCard c = new BannerCard(); c.Hide = rule == 1; c.App = n.App; c.Title = n.Title; c.Text = n.Text; c.Target = n.Target; c.From = n; Put(c); }
         public static void Agent(string app, string project, string what, string text, IntPtr win) { BannerCard c = new BannerCard(); c.Agent = true; c.App = project == "" ? app : project; c.Note = project == "" ? what : app + " " + what; c.Title = text; c.Win = win; Put(c); }
+        public static void Say(string who, string text) { BannerCard c = new BannerCard(); c.App = "SKDock"; c.Note = who; int cut = text.IndexOf(". "); c.Title = cut > 0 ? text.Substring(0, cut + 1) : text; c.Text = cut > 0 ? text.Substring(cut + 2) : ""; c.Agent = true; lock (wait) wait.Clear(); if (me != null && me.now != null) me.going = true; Put(c); }
         public static void Sample() { BannerCard c = new BannerCard(); c.App = "SKDock"; c.Note = "example"; c.Title = "This is how a notification looks"; c.Text = "It opens from the notch, waits while your mouse is on it, and then closes by itself."; Put(c); }
         public static void Second() { Next(); if (me != null && me.now != null) me.KeepOnTop(); }
         public static bool Up { get { return me != null && me.now != null; } }
@@ -2554,7 +2614,7 @@ namespace SKDock
         bool Floats { get { return Settings.Isle && Settings.NotchY > 0 || Settings.NotchY > 0; } }
         void Start(BannerCard c)
         {
-            now = c; open = 0; hold = Settings.NoteSecs * (c.Agent ? 1.6f : 1) * 1000; going = false; hop = Environment.TickCount | 1; hot = 0; if (!Settings.NoteText && !c.Agent) { c.Title = "New notification"; c.Text = ""; }
+            now = c; open = 0; hold = Settings.NoteSecs * (c.Agent ? 1.6f : 1) * 1000; going = false; hop = Environment.TickCount | 1; hot = 0; if ((!Settings.NoteText || c.Hide) && !c.Agent) { c.Title = "New notification"; c.Text = ""; }
             int w = Px(452), x = App.Me.Notch.MidX; Rectangle b = Screen.PrimaryScreen.Bounds; EnsureCanvas(w, Px(190)); three = c.Text != "" && Wide(c.Text, 12.5f, FontStyle.Regular) > Px(452 - 118); bool long2 = c.Text == "" && Wide(c.Title, 15.5f, FontStyle.Bold) > Px(452 - 118);
             tall = Px(c.Text == "" ? (long2 ? 124 : 104) : three ? 142 : 126); two = long2; win = new Rectangle(Math.Max(b.X, Math.Min(b.Right - w, x - w / 2)), b.Y, w, Px(190));
             string t = c.Target; if (t != "") { Thread q = new Thread(delegate() { Bitmap pic = null; try { pic = Shell.GetIcon(t.IndexOf(":\\") == 1 ? t : @"shell:AppsFolder\" + t, Px(24)); } catch { } if (pic != null) try { BeginInvoke(new Action(delegate { if (now == c) c.Pic = pic; else pic.Dispose(); })); } catch (InvalidOperationException) { pic.Dispose(); } }); q.IsBackground = true; q.SetApartmentState(ApartmentState.STA); q.Start(); }
@@ -2599,7 +2659,7 @@ namespace SKDock
             {
                 float x = s.X + Px(96), w = s.Right - Px(20) - x, y = s.Y + Px(14); Point m = Cursor.Position; m.Offset(-win.X, -win.Y); RectangleF pet = new RectangleF(s.X + Px(22), s.Y + (s.Height - Px(60)) / 2, Px(60), Px(60)); Pet.Draw(G, pet, a, m, false, ref hop);
                 if (now.Pic != null) { RectangleF ic = new RectangleF(pet.Right - Px(21), pet.Bottom - Px(20), Px(22), Px(22)); using (GraphicsPath p = Round(RectangleF.Inflate(ic, Px(2.5f), Px(2.5f)), Px(7))) using (SolidBrush b = new SolidBrush(A(a, Color.FromArgb(24, 25, 33)))) G.FillPath(b, p); if (a > 0.6f) G.DrawImage(now.Pic, ic); }
-                else if (now.Agent) using (SolidBrush b = new SolidBrush(A(a, now.Note.EndsWith("finished") ? Color.FromArgb(54, 220, 110) : Color.FromArgb(255, 172, 64)))) G.FillEllipse(b, pet.Right - Px(14), pet.Y + Px(3), Px(11), Px(11));
+                else if (now.Agent) using (SolidBrush b = new SolidBrush(A(a, now.Note.EndsWith("finished") || now.App == "SKDock" ? Color.FromArgb(54, 220, 110) : Color.FromArgb(255, 172, 64)))) G.FillEllipse(b, pet.Right - Px(14), pet.Y + Px(3), Px(11), Px(11));
                 int more; lock (wait) more = wait.Count; string tail = more > 0 ? "+" + more + " more" : ""; float aw = Math.Min(w * 0.6f, Wide(now.App, 12, FontStyle.Bold)); Str(now.App, x, y, aw + 2, Px(18), 12, FontStyle.Bold, A(a, Color.FromArgb(226, 255, 255, 255)), StringAlignment.Near, false);
                 Str("\u00B7  " + (now.Note != "" ? now.Note : "now"), x + aw, y, w - aw - Px(60), Px(18), 12, FontStyle.Regular, A(a, Color.FromArgb(150, 255, 255, 255)), StringAlignment.Near, false); if (tail != "") Str(tail, x + w - Px(70), y, Px(70), Px(18), 11.5f, FontStyle.Regular, A(a, Color.FromArgb(150, 255, 255, 255)), StringAlignment.Far, false); y += Px(20);
                 Str(now.Title, x, y, w, Px(two ? 44 : 24), two ? 14 : 15.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Near, two); y += Px(two ? 44 : 24); if (now.Text != "") { Str(now.Text, x, y, w, Px(three ? 36 : 20), 12.5f, FontStyle.Regular, A(a, Color.FromArgb(200, 255, 255, 255)), StringAlignment.Near, three); }
@@ -2618,52 +2678,74 @@ namespace SKDock
     // ---------------------------------------------------------------- Coding agents: they start SKDock for a moment with a few words, and that is passed on through a small file
     static class Agents
     {
-        public static readonly string[] Names = { "Claude Code", "Codex", "Cursor" }; static readonly string[] keys = { "claude", "codex", "cursor" }, homes = { ".claude", ".codex", ".cursor" }, files = { "settings.json", "config.toml", "hooks.json" };
+        public static readonly string[] Names = { "Claude Code", "Codex", "Cursor", "Antigravity", "Gemini CLI" }; static readonly string[] keys = { "claude", "codex", "cursor", "antigravity", "gemini" }, homes = { ".claude", ".codex", ".cursor", ".gemini", ".gemini" }, files = { "settings.json", "config.toml", "hooks.json", "config\\hooks.json", "settings.json" };
+        const string Mine = "skdock-notify";
         static string Home(int i) { string e = i == 0 ? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") : i == 1 ? Environment.GetEnvironmentVariable("CODEX_HOME") : null; return !string.IsNullOrEmpty(e) ? e : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), homes[i]); }
         static string Box { get { return Path.Combine(Settings.Dir, "agents"); } }
         static string Me { get { return Application.ExecutablePath.Replace('\\', '/'); } }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetShortPathName(string l, StringBuilder b, int n);
+        // For programs that pass the command to a shell: the same file without spaces in its name.
+        static string Plain { get { string p = Application.ExecutablePath; if (p.IndexOf(' ') >= 0) try { StringBuilder b = new StringBuilder(600); if (GetShortPathName(p, b, 600) > 0) p = b.ToString(); } catch { } return p; } }
+        // Looking is enough here; whether the program itself is there only matters when a switch is used.
+        public static bool There(int i) { if (i < 3) return Here(i); string l = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); return Here(i) || i == 3 && Directory.Exists(Path.Combine(l, "Programs\\Antigravity")); }
         public static bool Here(int i) { return Directory.Exists(Home(i)); }
         static string ReadAll(int i) { string f = Path.Combine(Home(i), files[i]); return File.Exists(f) ? File.ReadAllText(f, Encoding.UTF8) : ""; }
-        static readonly int[] known = { -1, -1, -1 };
+        static readonly int[] known = { -1, -1, -1, -1, -1 };
         public static bool On(int i) { if (known[i] < 0) try { known[i] = ReadAll(i).IndexOf("SKDock.exe", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0; } catch { known[i] = 0; } return known[i] == 1; }
 
         // Adds or removes only SKDock's own lines. A copy of the file is kept beside it the first time.
         public static string Set(int i, bool on)
         {
-            known[i] = -1; string f = Path.Combine(Home(i), files[i]);
+            known[i] = -1; string f = Path.Combine(Home(i), files[i]); if (on && !There(i)) return Names[i] + " was not found on this PC. Install it and open it once, then try again.";
             try
             {
-                string old = ReadAll(i), t = old; if (on && i == 2 && Me.IndexOf(' ') >= 0) return "Cursor cannot start programs from a folder with a space in its name";
+                string old = ReadAll(i), t = old, plain = Plain; if (on && i >= 2 && plain.IndexOf(' ') >= 0) return Names[i] + " cannot start programs from a folder with a space in its name.";
                 if (i == 1)
                 {
                     List<string> l = new List<string>(t.Replace("\r\n", "\n").Split('\n')); l.RemoveAll(delegate(string x) { return x.TrimStart().StartsWith("notify") && x.IndexOf("SKDock.exe", StringComparison.OrdinalIgnoreCase) >= 0; });
-                    if (on) { foreach (string x in l) { if (x.TrimStart().StartsWith("[")) break; if (Regex.IsMatch(x, @"^\s*notify\s*=")) return "Codex already tells another program, so nothing was changed"; } l.Insert(0, "notify = [\"" + Me + "\", \"--agent\", \"codex\"]"); } t = string.Join("\n", l.ToArray());
+                    if (on) { foreach (string x in l) { if (x.TrimStart().StartsWith("[")) break; if (Regex.IsMatch(x, @"^\s*notify\s*=")) return "Codex is already in use. It can signal only one program, and another one has that place. Nothing was changed."; } l.Insert(0, "notify = [\"" + Me + "\", \"--agent\", \"codex\"]"); } t = string.Join("\n", l.ToArray());
+                }
+                else if (i == 3)        // Antigravity: a named entry of our own
+                {
+                    if (t.Trim() == "") t = "{\n}\n"; t = Json2.WithoutTop(t, Mine);
+                    if (on && t != null) t = Json2.WithTop(t, Mine, "{\n    \"Stop\": [\n      { \"type\": \"command\", \"command\": \"" + plain.Replace("\\", "\\\\") + " --agent antigravity\", \"timeout\": 10 }\n    ]\n  }"); if (t == null) return "Could not read " + files[i] + ", so nothing was changed.";
                 }
                 else
                 {
-                    if (t.Trim() == "") t = i == 2 ? "{\n  \"version\": 1\n}\n" : "{\n}\n"; t = Json2.Without(t); if (t == null) return "Could not read " + files[i] + ", so nothing was changed";
+                    if (t.Trim() == "") t = i == 2 ? "{\n  \"version\": 1\n}\n" : "{\n}\n"; t = Json2.Without(t); if (t == null) return "Could not read " + files[i] + ", so nothing was changed.";
                     if (on)
                     {
-                        string run = i == 0 ? "{ \"type\": \"command\", \"command\": \"" + Me + "\", \"args\": [\"--agent\", \"claude\"], \"timeout\": 10 }" : "{ \"command\": \"" + Me + " --agent cursor\" }";
-                        if (i == 0) { t = Json2.With(t, "Notification", "{ \"matcher\": \"permission_prompt|elicitation_dialog|agent_needs_input\", \"hooks\": [" + run + "] }"); if (t != null) t = Json2.With(t, "Stop", "{ \"hooks\": [" + run + "] }"); } else t = Json2.With(t, "stop", run);
-                        if (t == null) return "Could not read " + files[i] + ", so nothing was changed";
+                        string run = i == 0 ? "{ \"type\": \"command\", \"command\": \"" + Me + "\", \"args\": [\"--agent\", \"claude\"], \"timeout\": 10 }" : "{ \"command\": \"" + plain.Replace('\\', '/') + " --agent cursor\" }";
+                        if (i == 4)
+                        {
+                            run = "{ \"name\": \"skdock\", \"type\": \"command\", \"command\": \"" + plain.Replace('\\', '/') + " --agent gemini\", \"timeout\": 10000 }"; t = Json2.With(t, "Notification", "{ \"hooks\": [" + run + "] }"); if (t != null) t = Json2.With(t, "AfterAgent", "{ \"hooks\": [" + run + "] }");
+                        }
+                        else if (i == 0) { t = Json2.With(t, "Notification", "{ \"matcher\": \"permission_prompt|elicitation_dialog|agent_needs_input\", \"hooks\": [" + run + "] }"); if (t != null) t = Json2.With(t, "Stop", "{ \"hooks\": [" + run + "] }"); } else t = Json2.With(t, "stop", run);
+                        if (t == null) return "Could not read " + files[i] + ", so nothing was changed.";
                     }
                 }
-                if (t != old) { if (old != "" && !File.Exists(f + ".before-skdock")) File.WriteAllText(f + ".before-skdock", old, new UTF8Encoding(false)); File.WriteAllText(f, t, new UTF8Encoding(false)); }
-                return on ? Names[i] + " is connected" : Names[i] + " is off";
+                if (t != old) { Directory.CreateDirectory(Path.GetDirectoryName(f)); if (old != "" && !File.Exists(f + ".before-skdock")) File.WriteAllText(f + ".before-skdock", old, new UTF8Encoding(false)); File.WriteAllText(f, t, new UTF8Encoding(false)); }
+                return on ? Names[i] + " is connected. " + (i == 3 ? "It tells you here when it finishes." : i == 0 || i == 4 ? "It tells you here when it finishes or needs you." : "It tells you here when it finishes.") : Names[i] + " is off.";
             }
             catch (Exception e) { Program.Log(e); return "Could not change " + files[i]; }
         }
-        public static void Leave() { for (int i = 0; i < 3; i++) if (Here(i) && On(i)) Set(i, false); }
+        public static void Leave() { for (int i = 0; i < Names.Length; i++) if (Here(i) && On(i)) Set(i, false); }
 
         // The short visit: read what the agent says, leave it for the running SKDock, and go.
         public static void Tell(string[] args)
         {
-            try { using (Mutex m = Mutex.OpenExisting("SKDock.SingleInstance")) { } } catch { return; }      // SKDock is not running
+            if (args[1] != "claude" && args[1] != "codex") try { byte[] yes = Encoding.ASCII.GetBytes(args[1] == "antigravity" ? "{\"decision\":\"stop\"}" : "{}"); using (Stream o = Console.OpenStandardOutput()) { o.Write(yes, 0, yes.Length); o.Flush(); } } catch { }      // the answer they expect: carry on as usual
+            bool awake = false; try { using (Mutex m = Mutex.OpenExisting("SKDock.SingleInstance")) awake = true; } catch { }
             string j = args.Length > 2 ? args[args.Length - 1] : ""; int who = Array.IndexOf(keys, args[1]); if (who < 0) return;
-            if (j == "") { Thread t = new Thread(delegate() { try { using (StreamReader r = new StreamReader(Console.OpenStandardInput(), Encoding.UTF8)) j = r.ReadToEnd(); } catch { } }); t.IsBackground = true; t.Start(); t.Join(3000); } j = (j ?? "").TrimStart('\uFEFF', ' ', '\r', '\n'); if (j == "" || j[0] != '{') return;
+            if (j == "") { Thread t = new Thread(delegate() { try { using (StreamReader r = new StreamReader(Console.OpenStandardInput(), Encoding.UTF8)) j = r.ReadToEnd(); } catch { } }); t.IsBackground = true; t.Start(); t.Join(3000); } j = (j ?? "").TrimStart('\uFEFF', ' ', '\r', '\n'); if (!awake || j == "" || j[0] != '{') return;
             string ev = Json2.Get(j, "hook_event_name"), text = Json2.Get(j, who == 1 ? "last-assistant-message" : "last_assistant_message"), dir = Json2.Get(j, "cwd"), what = "finished"; if (who == 1 && Json2.Get(j, "type") != "agent-turn-complete") return;
-            if (ev == "Notification") { what = "needs you"; text = Json2.Get(j, "message"); } if (who == 2) { if (dir == "") dir = Json2.First(j, "workspace_roots"); string st = Json2.Get(j, "status"); if (st == "aborted") return; if (st == "error") what = "stopped with an error"; }
+            if (ev == "Notification") { what = "needs you"; text = Json2.Get(j, "message"); } if (who == 3)
+            {
+                string end = Json2.Get(j, "terminationReason"); if (end == "USER_CANCELED" || Json2.Raw(j, "fullyIdle") == "false") return; string root = Json2.First(j, "workspacePaths"); if (root != "") dir = root; string asked = Short(Json2.Get(j, "lastUserInput"));
+                if (end == "ERROR") { what = "stopped with an error"; text = Json2.Get(j, "error"); } else text = asked == "" ? "" : "Finished: " + asked;
+            }
+            if (who == 4) { if (ev == "Notification") { if (text == "") text = "It is waiting for your answer."; } else text = Json2.Get(j, "prompt_response"); }
+            if (who == 2) { if (dir == "") dir = Json2.First(j, "workspace_roots"); string st = Json2.Get(j, "status"); if (st == "aborted") return; if (st == "error") what = "stopped with an error"; }
             text = Short(text); if (text == "") text = what == "finished" ? "Your changes are ready to review." : what == "needs you" ? "It is waiting for your answer." : "Have a look at it."; dir = dir.Replace('\\', '/').TrimEnd('/'); string project = dir.Substring(dir.LastIndexOf('/') + 1);
             Directory.CreateDirectory(Box); string name = Path.Combine(Box, DateTime.Now.Ticks + "-" + Process.GetCurrentProcess().Id); File.WriteAllText(name + ".tmp", Names[who] + "\n" + project.Replace("\n", " ") + "\n" + what + "\n" + text + "\n" + Above(), Encoding.UTF8); File.Move(name + ".tmp", name + ".txt");
         }
@@ -2733,6 +2815,13 @@ namespace SKDock
         {
             if (!Whole(s)) return null; int o = Ws(s, 0), h = Find(s, o, "hooks"); if (h < 0) { s = Into(s, o, "\"hooks\": {}", "  "); h = Find(s, Ws(s, 0), "hooks"); } if (s[h] != '{') return null;
             int a = Find(s, h, ev); if (a < 0) { s = Into(s, h, "\"" + ev + "\": []", "    "); a = Find(s, h, ev); } if (s[a] != '[') return null; s = Into(s, a, entry, "      "); return Whole(s) ? s : null;
+        }
+        public static string Raw(string s, string key) { int i = Find(s, Ws(s, 0), key); if (i < 0) return ""; int e = Skip(s, i); return e < 0 ? "" : s.Substring(i, e - i); }
+        public static string WithTop(string s, string key, string entry) { if (!Whole(s)) return null; s = Into(s, Ws(s, 0), "\"" + key + "\": " + entry, "  "); return Whole(s) ? s : null; }
+        public static string WithoutTop(string s, string key)
+        {
+            if (!Whole(s)) return null; int i = Ws(s, Ws(s, 0) + 1), before = -1;
+            while (i < s.Length && s[i] == '"') { int v = Ws(s, Ws(s, Skip(s, i)) + 1), e = Skip(s, v), n = Ws(s, e); if (Text(s, i) == key) { s = before >= 0 ? s.Substring(0, before) + s.Substring(e) : s.Substring(0, i) + s.Substring(Ws(s, s[n] == ',' ? n + 1 : n)); return Whole(s) ? s : null; } if (s[n] != ',') break; before = n; i = Ws(s, n + 1); } return s;
         }
         // Takes out the entries that only start SKDock.
         public static string Without(string s)
@@ -3590,7 +3679,8 @@ namespace SKDock
             if (k >= 130 && k < 140) { int i = k - 130; if (i < quick.Count) { Shell.OpenSoon(quick[i].Key); pinned = false; } return; }
             switch (k)
             {
-                case 110: case 124: hopAt = Environment.TickCount | 1; return;
+                case 124: Tab(3); return;
+                case 110: hopAt = Environment.TickCount | 1; return;
                 case 111: pinned = !pinned; return;
                 case 112: pinned = false; App.Me.OpenSettings(); return;
                 case 113: if (page != 0) Tab(0); powerOpen = !powerOpen; armed = -1; return;
@@ -3677,7 +3767,7 @@ namespace SKDock
             }
             if (Stats.Battery >= 0) { RectangleF q = new RectangleF(rx - Px(22), y + Px(9), Px(16), Px(16)); Ring2(q, Stats.Battery, Level(Stats.Charging ? 1 : Stats.Battery), Px(2.4f), a); if (Stats.Charging) using (SolidBrush b = new SolidBrush(A(a, Color.White))) Bolt(new RectangleF(q.X + Px(4), q.Y + Px(3), Px(8), Px(10)), A(a, Color.White)); Str((int)Math.Round(Stats.Battery * 100) + "%", rx - Px(74), y, Px(48), th, 12.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Far); rx -= Px(76); }
             RectangleF bd = new RectangleF(rx - Px(32), y + Px(3), Px(28), Px(28)); Buddy(bd, a); Spot2(bd, 110);
-            bool done = DateTime.Now < celebrate; string mid = done ? "Time's up" : hotWide >= 100 && hotWide < 108 ? TabNames[hotWide - 100] : hotWide == 111 ? (pinned ? "Let it close" : "Keep it open") : hotWide == 112 ? "Settings" : hotWide == 113 ? "Power" : Counting && page != 4 ? CountText() : DateTime.Now.ToString(Settings.Hours24 ? "HH:mm" : "h:mm tt");
+            bool done = DateTime.Now < celebrate; string mid = done ? "Time's up" : hotWide >= 100 && hotWide < 108 ? TabNames[hotWide - 100] : hotWide == 111 ? (pinned ? "Let it close" : "Keep it open") : hotWide == 112 ? "Settings" : hotWide == 113 ? "Power" : hotWide == 122 ? Stats.NetName : Counting && page != 4 ? CountText() : DateTime.Now.ToString(Settings.Hours24 ? "HH:mm" : "h:mm tt");
             Str(mid, bar.Right + Px(4), y, bd.X - bar.Right - Px(8), th, 13, FontStyle.Bold, A(a, done || Counting && page != 4 ? acc : Color.White), StringAlignment.Center);
             y += th + Px(10); float end = all - Px(18);
 
@@ -3761,11 +3851,17 @@ namespace SKDock
         void SmallCard(int i, RectangleF r, float a, Color acc, Color dim, Color line)
         {
             Plain(r, 120 + i, a, line); float x = r.X + Px(11), w = r.Width - Px(22), y = r.Y + Px(9);
-            if (i == 4) { Buddy(new RectangleF(r.X + (r.Width - Px(66)) / 2, r.Y + (r.Height - Px(66)) / 2 + Px(3), Px(66), Px(66)), a); return; }
+            if (i == 4)        // today's screen time, and the last seven days under it
+            {
+                Str("Screen time", x, y, w, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near); int today = ScreenTime.Total(DateTime.Today), most = 3600; for (int d = 0; d < 7; d++) most = Math.Max(most, ScreenTime.Total(DateTime.Today.AddDays(-d)));
+                Str(Settings.ScreenTimeOn ? ScreenTime.Say(today) : "Off", x - Px(1), y + Px(18), w + Px(4), Px(26), today > 0 && today < 60 ? 14 : 18, FontStyle.Bold, A(a, Settings.ScreenTimeOn ? Color.White : dim), StringAlignment.Near); float bw = w / 7, full = Px(28), foot = r.Bottom - Px(12);
+                for (int d = 0; d < 7; d++) { int t = ScreenTime.Total(DateTime.Today.AddDays(d - 6)); float h = t == 0 ? Px(3) : Math.Max(Px(4), full * t / most); RectangleF q = new RectangleF(x + d * bw + bw * 0.16f, foot - h, bw * 0.68f, h); Card2(q, Math.Min(Px(3), h / 2), d == 6 ? acc : Color.FromArgb(70, 255, 255, 255), a); } return;
+            }
             if (i == 1) { Str("System", x, y, w, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near); Meter2("CPU", Stats.Cpu, x, y + Px(23), w, Sky, a); Meter2("RAM", Stats.Ram, x, y + Px(51), w, Pink, a); return; }
             if (i == 2)
             {
-                Str("Network", x, y, w, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near); float top = 20000; foreach (float f in Stats.DownPast) top = Math.Max(top, f); foreach (float f in Stats.UpPast) top = Math.Max(top, f); RectangleF q = new RectangleF(x, y + Px(21), w, Px(20)); Line2(Stats.DownPast, q, top, Sky, a, true); Line2(Stats.UpPast, q, top, Amber, a, false);
+                bool up2 = Stats.Link != 0, air = Stats.Link == 2 || Stats.Link < 0; if (air) Switches.Icon(G, 0, new RectangleF(x - Px(1), y + Px(1), Px(15), Px(15)), A(a, Color.White), 1, Dpi);
+                Str(Stats.NetName, x + (air ? Px(15) : 0), y, w - (air ? Px(13) : 0) + Px(4), Px(17), 11.5f, up2 ? FontStyle.Bold : FontStyle.Regular, A(a, up2 ? Color.White : dim), StringAlignment.Near); float top = 20000; foreach (float f in Stats.DownPast) top = Math.Max(top, f); foreach (float f in Stats.UpPast) top = Math.Max(top, f); RectangleF q = new RectangleF(x, y + Px(21), w, Px(20)); Line2(Stats.DownPast, q, top, Sky, a, true); Line2(Stats.UpPast, q, top, Amber, a, false);
                 for (int k = 0; k < 2; k++) { float ly = y + Px(47) + k * Px(17); using (Pen n = new Pen(A(a, k == 0 ? Sky : Amber), Px(1.6f))) { n.StartCap = n.EndCap = LineCap.Round; float ax = x + Px(4), ay = ly + Px(8), u = Px(3), d = k == 0 ? 1 : -1; G.DrawLine(n, ax, ay - u * 1.3f, ax, ay + u * 1.3f); G.DrawLines(n, new PointF[] { new PointF(ax - u, ay + d * u * 0.3f), new PointF(ax, ay + d * u * 1.3f), new PointF(ax + u, ay + d * u * 0.3f) }); } Str(Rate(k == 0 ? Stats.Down : Stats.Up), x + Px(13), ly, w - Px(10), Px(16), 11.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); }
                 return;
             }
@@ -3781,7 +3877,7 @@ namespace SKDock
             string[] names = { "CPU", "Memory", "Network", "Storage C:", "Battery", "On since" };
             for (int i = 0; i < 6; i++)
             {
-                RectangleF r = new RectangleF(x + i % 3 * (cw2 + g), y + i / 3 * (ch2 + g), cw2, ch2); Plain(r, -1, a, line); float ix = r.X + Px(13), iw = r.Width - Px(26); Str(names[i], ix, r.Y + Px(10), iw, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+                RectangleF r = new RectangleF(x + i % 3 * (cw2 + g), y + i / 3 * (ch2 + g), cw2, ch2); Plain(r, -1, a, line); float ix = r.X + Px(13), iw = r.Width - Px(26); Str(i == 2 ? Stats.NetName : names[i], ix, r.Y + Px(10), iw, Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Near);
                 float v = i == 0 ? Stats.Cpu : i == 1 ? Stats.Ram : i == 3 ? Stats.Disk : Math.Max(0, Stats.Battery); TimeSpan up = TimeSpan.FromMilliseconds(Ticks64());
                 string bigT = i == 2 ? Rate(Stats.Down) : i == 5 ? (up.Days > 0 ? up.Days + "d " : "") + up.Hours + "h " + up.Minutes + "m" : i == 4 && Stats.Battery < 0 ? "None" : (int)Math.Round(v * 100) + "%", sub = i == 0 ? "in use now" : i == 1 ? Stats.RamUsed.ToString("0.0", CultureInfo.InvariantCulture) + " GB in use" : i == 2 ? "up " + Rate(Stats.Up) : i == 3 ? Math.Round(Stats.DiskFree / 1073741824.0) + " GB free" : i == 4 ? (Stats.Battery < 0 ? "Plugged in" : Stats.Charging ? "Charging" : "On battery") : "since the last restart";
                 Str(bigT, ix - Px(1), r.Y + Px(28), iw, Px(30), 21, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); Str(sub, ix, r.Y + Px(58), iw, Px(17), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near); RectangleF q = new RectangleF(ix, r.Bottom - Px(44), iw, Px(32));
@@ -4676,7 +4772,8 @@ namespace SKDock
         static List<Notice> Fresh(List<Notice> l)
         {
             long top = 0; foreach (Notice n in l) top = Math.Max(top, n.When.Ticks);
-            if (newest >= 0 && top > newest) { Arrived = Environment.TickCount | 1; foreach (Notice n in l) if (n.When.Ticks > newest) Banner.Add(n); }
+            if (newest >= 0 && top > newest) foreach (Notice n in l) if (n.When.Ticks > newest) { int rule = NoteApps.Rule(n.Target, n.App); if (rule == 2) continue; Arrived = Environment.TickCount | 1; Banner.Add(n, rule); }
+            NoteApps.Saw(l);
             newest = Math.Max(newest, top); return l;
         }
         public static int Unread { get { long seen; long.TryParse(Settings.BellSeen, out seen); int n = 0; foreach (Notice x in All) if (x.When.Ticks > seen) n++; return n; } }
@@ -4753,6 +4850,7 @@ namespace SKDock
             else if (closedType == t && Environment.TickCount - closedAt < 250) return;         // the same click that closed it
             DockPanel p = make(); open = p; p.Show(); Native.SetForegroundWindow(p.Handle); p.Activate();
         }
+        public static void ShutAll() { if (open != null) open.Shut(); }
         protected int P(float v) { return (int)Math.Round(v * D); }
         protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80; return p; } }
         protected abstract void Paint2(Graphics g); protected abstract void Click2(Point p); protected virtual void Beat2() { } protected int Pace = 200;
@@ -8418,12 +8516,12 @@ namespace SKDock
         {
             public R Kind; public string Text; public Func<int> Get; public Action<int> Set;
             public int Min, Max; public string Unit = ""; public string[] Options; public int[] Swatches;
-            public Func<string> Note; public RectangleF Box, Hit;
+            public Func<string> Note; public RectangleF Box, Hit; public string App;
         }
 
         readonly App app;
         readonly float D;
-        readonly string[] tabs = { "Look", "Dock", "Hover", "Home screen", "Widgets", "Notch", "Windows", "Wallpaper", "System" };
+        readonly string[] tabs = { "Look", "Dock", "Hover", "Home screen", "Widgets", "Notch", "Notifications", "Music", "Windows", "Wallpaper", "System" }; static readonly int[] pages = { 0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8 };
         int tab, drag = -1, hoverRow = -1; float scroll, tall;
         List<Row> rows = new List<Row>();
         readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
@@ -8441,11 +8539,11 @@ namespace SKDock
             Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 3));
             DoubleBuffered = true; BackColor = Bg;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-            tick.Interval = 1000; tick.Tick += delegate { if (tab == 8) Invalidate(); }; tick.Start();
+            tick.Interval = 1000; tick.Tick += delegate { if (pages[tab] == 8) Invalidate(); }; tick.Start();
             Fill();
         }
 
-        protected override void Dispose(bool d) { tick.Dispose(); base.Dispose(d); }
+        protected override void Dispose(bool d) { tick.Dispose(); foreach (Bitmap b in faces.Values) if (b != null) b.Dispose(); faces.Clear(); base.Dispose(d); }
         int P(float v) { return (int)Math.Round(v * D); }
 
         // ------------------------------------------------ what each page holds
@@ -8466,12 +8564,23 @@ namespace SKDock
         void Button(string t, Action s) { Row r = Add(R.Button, t); r.Set = delegate { s(); }; }
         void Note(Func<string> n) { Row r = Add(R.Note, ""); r.Note = n; }
 
-        int shownTab = -1;
+        int shownTab = -1, lookedFor; readonly Dictionary<string, Bitmap> faces = new Dictionary<string, Bitmap>(); bool drawing2;
+        // Small pictures for the list of apps, fetched one after another.
+        void Faces()
+        {
+            if (drawing2) return; List<string> want = new List<string>(); foreach (Row q in rows) if (q.App != null && !faces.ContainsKey(q.App)) want.Add(q.App); if (want.Count == 0) return; drawing2 = true; int size = P(22);
+            Thread t = new Thread(delegate()
+            {
+                foreach (string w in want) { string k = w; Bitmap b = null; try { b = Shell.GetIcon(k.IndexOf(":\\") == 1 ? k : @"shell:AppsFolder\" + k, size); } catch { } try { BeginInvoke(new Action(delegate { if (IsDisposed || faces.ContainsKey(k)) { if (b != null) b.Dispose(); return; } faces[k] = b; Invalidate(); })); } catch (InvalidOperationException) { if (b != null) b.Dispose(); return; } }
+                try { BeginInvoke(new Action(delegate { drawing2 = false; })); } catch (InvalidOperationException) { }
+            });
+            t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start();
+        }
         protected override void OnMouseWheel(MouseEventArgs e) { scroll = Math.Max(0, Math.Min(Math.Max(0, tall - ClientSize.Height), scroll - e.Delta * 0.6f * D)); Invalidate(); }
 
         void Fill()
         {
-            rows = new List<Row>();
+            rows = new List<Row>(); int tab = pages[this.tab];
             if (tab != shownTab) { scroll = 0; shownTab = tab; }
             if (tab == 0)
             {
@@ -8492,6 +8601,8 @@ namespace SKDock
             }
             else if (tab == 1)
             {
+                Switch("Show the dock", delegate { return Settings.DockOn; }, delegate(bool v) { app.Turn(v); });
+                if (!Settings.DockOn) { Note(delegate { return "The dock is off and the Windows taskbar is back. The notch, widgets and everything else keep working."; }); Invalidate(); return; }
                 Choice("Layout", new string[] { "Classic", "Wide bar", "Islands" }, delegate { return Settings.WidgetStyle; }, delegate(int v) { if (v == 2) { Settings.Islands(); return; } bool back = Settings.Isle && Settings.OldLook.Contains("WidgetStyle:" + v); if (Settings.Isle && Settings.OldLook != "") Settings.Before(); if (!back) { if (v == 1) Settings.WideBar(); else Settings.Classic(); } });
                 Note(delegate { return Settings.Isle ? "Separate glass pills in the colours of your wallpaper. The layout you had before comes back as you left it." : "Islands: separate glass pills in the colours of your wallpaper."; });
                 if (Settings.Isle) { Note(delegate { return "Drag anything on the dock to where you want it: between two pills it gets its own pill, on a pill it joins that one. Drag the Start button to move all the apps."; }); Button("Put the pills back in order", delegate { Settings.IsleOrder = ""; }); }
@@ -8512,8 +8623,6 @@ namespace SKDock
                 Switch("Show the All apps button", delegate { return Settings.StartButton; }, delegate(bool v) { Settings.StartButton = v; });
                 Switch("Show the background apps button", delegate { return Settings.TrayButton; }, delegate(bool v) { Settings.TrayButton = v; });
                 Switch("Show Wi-Fi, sound and battery", delegate { return Settings.SysButton; }, delegate(bool v) { Settings.SysButton = v; });
-                Switch("Show the notifications bell", delegate { return Settings.BellButton; }, delegate(bool v) { Settings.BellButton = v; });
-                Choice("The bell opens", new string[] { "Windows panel", "SKDock panel" }, delegate { return Settings.BellWindows ? 0 : 1; }, delegate(int v) { Settings.BellWindows = v == 0; });
                 Switch("Show the Recycle Bin", delegate { return Settings.BinButton; }, delegate(bool v) { Settings.BinButton = v; });
             }
             else if (tab == 2)
@@ -8591,33 +8700,17 @@ namespace SKDock
                 if (Settings.NotchLook == 1) Switch("Say hi with my name and a new quote", delegate { return Settings.NotchHi; }, delegate(bool v) { Settings.NotchHi = v; });
                 if (Settings.NotchLook == 1) Button("Change my name", delegate { Ask.Name2(); });
                 Switch("Dots when an app uses the microphone or camera", delegate { return Settings.NotchPeek; }, delegate(bool v) { Settings.NotchPeek = v; });
-                Choice("Music look", new string[] { "Cover", "Record" }, delegate { return Settings.NotchMusic; }, delegate(int v) { Settings.NotchMusic = v; });
-                Switch("Lyrics on the dock's music pill", delegate { return Settings.DockLyrics; }, delegate(bool v) { Settings.DockLyrics = v; });
-                Switch("Song lyrics", delegate { return Settings.LyricsOn; }, delegate(bool v) { Settings.LyricsOn = v; });
-                Slider("Lyrics earlier or later", -50, 50, "", delegate { return Settings.LyricsShift; }, delegate(int v) { Settings.LyricsShift = v; });
-                Button("Look for the lyrics again", delegate { Lyrics.Again(); });
-                Note(delegate { return "Lyrics come from LRCLIB.net. Only the song's name, artist and length are used to find them."; });
                 Switch("Handwritten hello when SKDock starts", delegate { return Settings.NotchHello; }, delegate(bool v) { Settings.NotchHello = v; });
                 Switch("Quick switches: Wi-Fi, Bluetooth and more", delegate { return Settings.NotchSwitches; }, delegate(bool v) { Settings.NotchSwitches = v; });
                 Switch("Wi-Fi and Bluetooth icons when closed", delegate { return Settings.NotchIcons; }, delegate(bool v) { Settings.NotchIcons = v; });
-                Switch("Phone Link: phone's music in the notch", delegate { return Settings.PhoneOn; }, delegate(bool v) { Settings.PhoneOn = v; });
-                Switch("Start Phone Link quietly with SKDock", delegate { return Settings.PhoneAuto; }, delegate(bool v) { Settings.PhoneAuto = v; });
-                Note(delegate { return "Phone Link is Microsoft's own app and uses its own memory, so it is only started if you want it."; });
                 Switch("Lock the notch in place", delegate { return Settings.NotchLock; }, delegate(bool v) { Settings.NotchLock = v; });
                 Note(delegate { return "Drag an empty part to move it. On the left or right edge it turns vertical. Double-click: back to the top."; });
-                Switch("Show the song when closed", delegate { return Settings.NotchSong; }, delegate(bool v) { Settings.NotchSong = v; });
-                Switch("Sound graph while music plays", delegate { return Settings.MusicBars; }, delegate(bool v) { Settings.MusicBars = v; });
-                Switch("New notifications open from the notch", delegate { return Settings.NoteTop; }, delegate(bool v) { Settings.NoteTop = v; });
-                if (Settings.NoteTop) { Switch("Show what the message says", delegate { return Settings.NoteText; }, delegate(bool v) { Settings.NoteText = v; }); Switch("Also over full-screen videos and games", delegate { return Settings.NoteFull; }, delegate(bool v) { Settings.NoteFull = v; }); Slider("Stays open for", 3, 20, " s", delegate { return Settings.NoteSecs; }, delegate(int v) { Settings.NoteSecs = v; }); Button("Show me a notification", delegate { Banner.Sample(); }); }
-                for (int ag = 0; ag < 3; ag++) if (Agents.Here(ag)) { int an = ag; Switch("Tell me when " + Agents.Names[an] + " finishes" + (an == 0 ? " or needs me" : ""), delegate { return Agents.On(an); }, delegate(bool v) { app.Notch.Flash(-1, Agents.Set(an, v), -1); }); }
                 Switch("Pop-ups for volume, charging and new songs", delegate { return Settings.Popups; }, delegate(bool v) { Settings.Popups = v; });
                 Switch("Shrink when a window is under it", delegate { return Settings.NotchTuck; }, delegate(bool v) { Settings.NotchTuck = v; });
                 Switch("Then show the time and sound graph, with a neon edge", delegate { return Settings.NotchSlim; }, delegate(bool v) { Settings.NotchSlim = v; if (v) Settings.NotchTuck = true; });
-                Switch("Show the lyrics there too, over a dimmed graph", delegate { return Settings.NotchWords; }, delegate(bool v) { Settings.NotchWords = v; });
                 Switch("Neon shows charging, low battery and notifications", delegate { return Settings.NeonState; }, delegate(bool v) { Settings.NeonState = v; });
                 Switch("Blink red at 20% battery and below", delegate { return Settings.NeonBlink; }, delegate(bool v) { Settings.NeonBlink = v; });
-                Note(delegate { return "Green while charging, red from 20% down, and this colour for a few seconds when a notification comes:"; });
-                Colors("Notification colour", new int[] { 0xFFBE28, 0x38D6FF, 0xFF5CD6, 0xB08CFF, 0xFFFFFF, 0xFF8A3C }, delegate { return Settings.NeonNews; }, delegate(int v) { Settings.NeonNews = v; Notices.Arrived = Environment.TickCount | 1; });
+                Note(delegate { return "Green while charging, red from 20% down, and another colour for a few seconds when a notification comes. That one is under Notifications."; });
                 Slider("Width when closed", 160, 340, " px", delegate { return Settings.NotchWidth; }, delegate(int v) { Settings.NotchWidth = v; });
                 Slider("Timer starts at", 1, 120, " min", delegate { return Settings.FocusMinutes; }, delegate(int v) { Settings.FocusMinutes = v; });
                 Slider("Night light warmth", 10, 100, "%", delegate { return Settings.NightWarm; }, delegate(int v) { Settings.NightWarm = v; if (Settings.NightOn) NightLight.Go(null); });
@@ -8625,6 +8718,41 @@ namespace SKDock
                 Note(delegate { return "Counted and kept only on this PC, for 30 days."; });
                 Button("Clear screen time", delegate { ScreenTime.Clear(); });
                 Button("Put the notch back at the top", delegate { Settings.NotchX = 500; Settings.NotchY = 0; });
+            }
+            else if (tab == 9)
+            {
+                Switch("New notifications open from the notch", delegate { return Settings.NoteTop; }, delegate(bool v) { Settings.NoteTop = v; });
+                if (Settings.NoteTop) { Switch("Show what the message says", delegate { return Settings.NoteText; }, delegate(bool v) { Settings.NoteText = v; }); Switch("Also over full-screen videos and games", delegate { return Settings.NoteFull; }, delegate(bool v) { Settings.NoteFull = v; }); Slider("Stays open for", 3, 20, " s", delegate { return Settings.NoteSecs; }, delegate(int v) { Settings.NoteSecs = v; }); Button("Show me a notification", delegate { Banner.Sample(); }); }
+                Colors("Edge colour when one comes", new int[] { 0xFFBE28, 0x38D6FF, 0xFF5CD6, 0xB08CFF, 0xFFFFFF, 0xFF8A3C }, delegate { return Settings.NeonNews; }, delegate(int v) { Settings.NeonNews = v; Notices.Arrived = Environment.TickCount | 1; });
+                Switch("Show the notifications bell", delegate { return Settings.BellButton; }, delegate(bool v) { Settings.BellButton = v; });
+                Choice("The bell opens", new string[] { "Windows panel", "SKDock panel" }, delegate { return Settings.BellWindows ? 0 : 1; }, delegate(int v) { Settings.BellWindows = v == 0; });
+                Head("Which apps");
+                Note(delegate { return "Show: the whole message.   Name only: just the app, without the message.   Off: only in the bell."; });
+                Button("Show all apps", delegate { Settings.NoteDefault = 0; Settings.NoteRules = ""; });
+                Button("Turn all apps off", delegate { Settings.NoteDefault = 2; Settings.NoteRules = ""; });
+                Note(delegate { return Settings.NoteDefault == 2 ? "New apps start switched off, so only the ones you pick here will open." : "New apps are added to this list the first time they send something, and start switched on."; });
+                if (!NoteApps.Ready || lookedFor != 9) { lookedFor = 9; NoteApps.Find(delegate { try { BeginInvoke(new Action(delegate { if (pages[this.tab] == 9) Fill(); })); } catch (InvalidOperationException) { } }); }
+                if (NoteApps.All.Count == 0) Note(delegate { return NoteApps.Ready ? "No app has sent a notification yet." : "Looking for your apps..."; });
+                foreach (NoteApps.One one in NoteApps.All) { string id = one.Id; Choice(one.Name, new string[] { "Show", "Name only", "Off" }, delegate { return NoteApps.Rule(id, ""); }, delegate(int v) { NoteApps.Set(id, v); }); rows[rows.Count - 1].App = id; }
+                Faces();
+                Head("Coding agents");
+                for (int ag = 0; ag < Agents.Names.Length; ag++) { int an = ag; Switch("Tell me when " + Agents.Names[an] + " finishes" + (an == 0 || an == 4 ? " or needs me" : ""), delegate { return Agents.On(an); }, delegate(bool v) { string told = Agents.Set(an, v); Banner.Say(Agents.Names[an], told); }); }
+                Note(delegate { return "Each switch adds one small entry to that program's own settings, and takes it out again when you turn it off."; });
+            }
+            else if (tab == 10)
+            {
+                Choice("Cover or record", new string[] { "Cover", "Record" }, delegate { return Settings.NotchMusic; }, delegate(int v) { Settings.NotchMusic = v; });
+                Switch("Sound graph while music plays", delegate { return Settings.MusicBars; }, delegate(bool v) { Settings.MusicBars = v; });
+                Switch("Show the song on the closed notch", delegate { return Settings.NotchSong; }, delegate(bool v) { Settings.NotchSong = v; });
+                Switch("Lyrics on the dock's music pill", delegate { return Settings.DockLyrics; }, delegate(bool v) { Settings.DockLyrics = v; });
+                Switch("Song lyrics", delegate { return Settings.LyricsOn; }, delegate(bool v) { Settings.LyricsOn = v; });
+                Switch("Lyrics on the thin strip, over a dimmed graph", delegate { return Settings.NotchWords; }, delegate(bool v) { Settings.NotchWords = v; });
+                Slider("Lyrics earlier or later", -50, 50, "", delegate { return Settings.LyricsShift; }, delegate(int v) { Settings.LyricsShift = v; });
+                Button("Look for the lyrics again", delegate { Lyrics.Again(); });
+                Note(delegate { return "Lyrics come from LRCLIB.net. Only the song's name, artist and length are used to find them."; });
+                Switch("Phone Link: phone's music in the notch", delegate { return Settings.PhoneOn; }, delegate(bool v) { Settings.PhoneOn = v; });
+                Switch("Start Phone Link quietly with SKDock", delegate { return Settings.PhoneAuto; }, delegate(bool v) { Settings.PhoneAuto = v; });
+                Note(delegate { return "Phone Link is Microsoft's own app and uses its own memory, so it is only started if you want it."; });
             }
             else if (tab == 6)
             {
@@ -8675,7 +8803,7 @@ namespace SKDock
                 Note(delegate { using (Process p = Process.GetCurrentProcess()) return "SKDock is using about " + p.WorkingSet64 / 1048576 + " MB now, including files it shares with Windows."; });
                 Head("Windows");
                 Switch("Start with Windows", delegate { return Settings.RunAtLogin; }, delegate(bool v) { Settings.RunAtLogin = v; });
-                Switch("Hide the Windows taskbar while SKDock runs", delegate { return Settings.HideTaskbar; }, delegate(bool v) { Settings.HideTaskbar = v; if (v) Taskbar.Hide(); else Taskbar.Show(); });
+                Switch("Hide the Windows taskbar while SKDock runs", delegate { return Settings.HideTaskbar; }, delegate(bool v) { Settings.HideTaskbar = v; if (Settings.BarGone) Taskbar.Hide(); else Taskbar.Show(); });
                 Button("Reset look and layout", delegate { Settings.ResetLook(); });
             }
             Invalidate();
@@ -8686,7 +8814,7 @@ namespace SKDock
         {
             using (Font f = new Font("Segoe UI", px * D, st, GraphicsUnit.Pixel))
             using (SolidBrush b = new SolidBrush(c))
-            using (StringFormat sf = new StringFormat(wrap ? 0 : StringFormatFlags.NoWrap)) { sf.Alignment = al; sf.LineAlignment = StringAlignment.Center; g.DrawString(s, f, b, r, sf); }
+            using (StringFormat sf = new StringFormat(wrap ? 0 : StringFormatFlags.NoWrap)) { sf.Alignment = al; sf.LineAlignment = StringAlignment.Center; if (!wrap) sf.Trimming = StringTrimming.EllipsisCharacter; g.DrawString(s, f, b, r, sf); }
         }
         static void Pill(Graphics g, RectangleF r, float rad, Color c) { using (GraphicsPath p = GlassWindow.Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p); }
         static Color Rgb(int v) { return Color.FromArgb(255, (v >> 16) & 255, (v >> 8) & 255, v & 255); }
@@ -8727,7 +8855,12 @@ namespace SKDock
                     Str(g, r.Text, r.Hit, 14, FontStyle.Regular, Color.White, StringAlignment.Center);
                     continue;
                 }
-                Str(g, r.Text, new RectangleF(x, r.Box.Y, r.Kind == R.Switch ? w - P(60) : P(236), stack ? P(36) : h), 14.5f, FontStyle.Regular, Color.White, StringAlignment.Near);
+                float left = 0; if (r.App != null)
+                {
+                    left = P(32); RectangleF ic = new RectangleF(x + P(2), r.Box.Y + (h - P(22)) / 2, P(22), P(22)); Bitmap face; faces.TryGetValue(r.App, out face);
+                    if (face != null) g.DrawImage(face, ic); else { Pill(g, ic, P(7), Color.FromArgb(150, acc)); Str(g, r.Text.Length > 0 ? r.Text.Substring(0, 1).ToUpper() : "?", ic, 12, FontStyle.Bold, Color.White, StringAlignment.Center); }
+                }
+                Str(g, r.Text, new RectangleF(x + left, r.Box.Y, r.Kind == R.Switch ? w - P(60) : P(r.App != null ? 228 : 236) - left, stack ? P(36) : h), 14.5f, FontStyle.Regular, Color.White, StringAlignment.Near);
                 int v = r.Get();
                 if (r.Kind == R.Switch)
                 {
@@ -8790,7 +8923,7 @@ namespace SKDock
         RectangleF SwatchBox(Row r, int o) { return new RectangleF(r.Hit.X + P(4) + o * P(36), r.Hit.Y + r.Hit.Height / 2 - P(12), P(24), P(24)); }
 
         // ------------------------------------------------ input
-        void Commit(bool final) { app.Apply(final); Invalidate(); }
+        void Commit(bool final) { app.Apply(final); if (final) Fill(); Invalidate(); }      // some choices bring others with them
 
         void Slide(int mx)
         {
@@ -9810,6 +9943,8 @@ namespace SKDock
         }
 
         // Everything in the Start menu, Store apps included.
+        [ThreadStatic] static object mine;
+        public static string AppName(string id) { try { if (mine == null) mine = Call(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "NameSpace", "shell:AppsFolder"); object it = Call(mine, "ParseName", id); return it == null ? "" : Get(it, "Name") as string; } catch { return ""; } }
         public static List<AppEntry> InstalledApps()
         {
             SortedDictionary<string, AppEntry> found = new SortedDictionary<string, AppEntry>(StringComparer.CurrentCultureIgnoreCase);
