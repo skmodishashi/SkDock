@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SKDock")]
 [assembly: AssemblyDescription("Glass dock and notch for Windows")]
-[assembly: AssemblyVersion("8.8.0.0")]
+[assembly: AssemblyVersion("8.9.0.0")]
 
 namespace SKDock
 {
@@ -3673,9 +3673,17 @@ namespace SKDock
         int WideHit(Point p) { foreach (Spot q in wideSpots) if (q.Box.Contains(p)) return q.Id; return -1; }
         void Tab(int p) { Settings.NotchTab = p; powerOpen = false; if (p == 1 || p == 2) OpenPage2(p); else if (p == 3 || p == 4) OpenPage3(p); else { page = p; hotPage = -1; dirty = true; } }
 
+        bool likedOpen; int likedFit = 5, likedTop, hintAt; string hint = ""; void Hint(string t) { hint = t; hintAt = Environment.TickCount | 1; }
+        void SideKey(int id, float cx, float cy, float size, float a, Song now)      // 153 shuffle, 154 like
+        {
+            RectangleF k = new RectangleF(cx - size / 2, cy - size / 2, size, size); Spot2(k, id); bool hover = hotWide == id; if (hover) Card2(k, size / 2, Color.FromArgb(44, 255, 255, 255), a); float q = Px(7.5f); RectangleF o = new RectangleF(cx - q, cy - q, q * 2, q * 2);
+            if (id == 154) { bool has = Liked.Has(now); Liked.Heart(G, o, A(a, has ? Liked.Red : Color.FromArgb(now == null ? 90 : hover ? 255 : 210, 255, 255, 255)), has, Dpi); }
+            else { bool can = NowPlaying.CanShuffle, on = can && NowPlaying.Shuffle == 1; Liked.Cross(G, o, A(a, on ? Theme.Mix(Theme.Current.Accent, Color.White, 0.25f) : Color.FromArgb(!can ? 84 : hover ? 255 : 210, 255, 255, 255)), on, Dpi); }
+        }
         void WideClick(int k)
         {
             if (k >= 100 && k < 108) { Tab(TabPages[k - 100]); return; }
+            if (k >= 160 && k < 180) { int i = likedTop + k % 10; if (i < Liked.All.Count) { if (k < 170) { Liked.Open(Liked.All[i]); pinned = false; } else Liked.Remove(Liked.All[i]); } return; }
             if (k >= 130 && k < 140) { int i = k - 130; if (i < quick.Count) { Shell.OpenSoon(quick[i].Key); pinned = false; } return; }
             switch (k)
             {
@@ -3695,6 +3703,9 @@ namespace SKDock
                 case 142: Switches.Press(6, Say); return;
                 case 143: Tab(7); return;
                 case 150: case 151: case 152: NowPlaying.Command(k - 150); return;
+                case 153: Hint(NowPlaying.Mix()); return;
+                case 154: Hint(Liked.Toggle(seen)); return;
+                case 155: likedOpen = !likedOpen; likedTop = 0; return;
             }
         }
 
@@ -3767,7 +3778,7 @@ namespace SKDock
             }
             if (Stats.Battery >= 0) { RectangleF q = new RectangleF(rx - Px(22), y + Px(9), Px(16), Px(16)); Ring2(q, Stats.Battery, Level(Stats.Charging ? 1 : Stats.Battery), Px(2.4f), a); if (Stats.Charging) using (SolidBrush b = new SolidBrush(A(a, Color.White))) Bolt(new RectangleF(q.X + Px(4), q.Y + Px(3), Px(8), Px(10)), A(a, Color.White)); Str((int)Math.Round(Stats.Battery * 100) + "%", rx - Px(74), y, Px(48), th, 12.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Far); rx -= Px(76); }
             RectangleF bd = new RectangleF(rx - Px(32), y + Px(3), Px(28), Px(28)); Buddy(bd, a); Spot2(bd, 110);
-            bool done = DateTime.Now < celebrate; string mid = done ? "Time's up" : hotWide >= 100 && hotWide < 108 ? TabNames[hotWide - 100] : hotWide == 111 ? (pinned ? "Let it close" : "Keep it open") : hotWide == 112 ? "Settings" : hotWide == 113 ? "Power" : hotWide == 122 ? Stats.NetName : Counting && page != 4 ? CountText() : DateTime.Now.ToString(Settings.Hours24 ? "HH:mm" : "h:mm tt");
+            bool done = DateTime.Now < celebrate; string mid = done ? "Time's up" : hintAt != 0 && Environment.TickCount - hintAt < 2200 ? hint : hotWide == 153 ? (!NowPlaying.CanShuffle ? "No shuffle here" : NowPlaying.Shuffle == 1 ? "Shuffle is on" : "Shuffle") : hotWide == 154 ? (Liked.Has(seen) ? "Liked" : "Like this song") : hotWide >= 100 && hotWide < 108 ? TabNames[hotWide - 100] : hotWide == 111 ? (pinned ? "Let it close" : "Keep it open") : hotWide == 112 ? "Settings" : hotWide == 113 ? "Power" : hotWide == 122 ? Stats.NetName : Counting && page != 4 ? CountText() : DateTime.Now.ToString(Settings.Hours24 ? "HH:mm" : "h:mm tt");
             Str(mid, bar.Right + Px(4), y, bd.X - bar.Right - Px(8), th, 13, FontStyle.Bold, A(a, done || Counting && page != 4 ? acc : Color.White), StringAlignment.Center);
             y += th + Px(10); float end = all - Px(18);
 
@@ -3795,7 +3806,7 @@ namespace SKDock
                 using (Pen n = new Pen(A(a, line), Dpi)) G.DrawPath(n, p);
             }
             RectangleF art = new RectangleF(x + Px(14), y + (song - Px(74)) / 2, Px(74), Px(74)); if (Settings.NotchMusic == 1) Record.Draw(G, now, art, a, acc); else NowPlaying.DrawArt(G, now ?? new Song(), art, Px(15), a * (now == null ? 0.6f : 1), acc);
-            float keys = Px(176), tx = art.Right + Px(14), tw = x + w - keys - tx - Px(8); string lyric = sung; bool any = now != null;
+            float keys = Px(252), tx = art.Right + Px(14), tw = x + w - keys - tx - Px(8); string lyric = sung; bool any = now != null;
             Str(any ? now.Title : "Nothing playing", tx, y + Px(13), tw, Px(23), 15.5f, FontStyle.Bold, A(a, Color.White), StringAlignment.Near);
             if (any) { if (lyric != "" && now.Playing) Mic(tx + Px(8), y + Px(46), A(a, Color.White)); else Machine(tx + Px(9), y + Px(46), Px(5.5f), now.Phone, A(a, Color.White)); }
             Str(any ? (lyric != "" && now.Playing ? lyric : (now.Playing ? "" : "Paused   ") + now.Artist + (now.Phone ? "  \u00B7  Phone" : "")) : "Play something and it shows up here", tx + (any ? Px(18) : 0), y + Px(36), tw - (any ? Px(18) : 0), Px(20), 12.5f, FontStyle.Regular, A(a, Color.FromArgb(226, 255, 255, 255)), StringAlignment.Near);
@@ -3804,7 +3815,7 @@ namespace SKDock
                 double at = NowPlaying.Where(now); float part = (float)Math.Max(0, Math.Min(1, at / now.Len)), px = tx + Px(36), pw = tw - Px(76), py = y + Px(74); progress = new RectangleF(px, py - Px(6), pw, Px(16)); Card2(new RectangleF(px, py, pw, Px(4)), Px(2), Color.FromArgb(60, 255, 255, 255), a); Card2(new RectangleF(px, py, Math.Max(Px(4), pw * part), Px(4)), Px(2), Color.White, a);
                 Str(Record.Clock(at), tx - Px(1), py - Px(8), Px(36), Px(20), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near); Str(Record.Clock(now.Len), px + pw + Px(4), py - Px(8), Px(40), Px(20), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
             }
-            float kc = x + w - keys / 2 - Px(28), ky = y + song / 2; for (int i = 0; i < 3; i++) SongKey(i, kc + (i - 1) * Px(44), ky, i == 1 ? Px(44) : Px(32), a, now);
+            float kc = x + w - Px(152), ky = y + song / 2; for (int i = 0; i < 3; i++) SongKey(i, kc + (i - 1) * Px(42), ky, i == 1 ? Px(44) : Px(32), a, now); SideKey(153, kc - Px(78), ky, Px(32), a, now); SideKey(154, kc + Px(78), ky, Px(32), a, now);
             RectangleF ly = new RectangleF(x + w - Px(50), ky - Px(18), Px(36), Px(36)); Spot2(ly, 114); Card2(ly, Px(18), Color.FromArgb(hotWide == 114 ? 70 : 30, 255, 255, 255), a); Mic(ly.X + Px(18), ly.Y + Px(18), A(a, Color.White));
             y += song + g;
 
@@ -3893,8 +3904,23 @@ namespace SKDock
             Color acc = Theme.Current.Accent, dim = Color.FromArgb(176, 255, 255, 255), line = Color.FromArgb(20, 255, 255, 255); Song now = seen; float h = end - y, lw = Px(206); Color warm = now != null && now.Art != null ? Tone(now.Art, acc) : acc; RectangleF l = new RectangleF(x, y, lw, h), rr = new RectangleF(x + lw + Px(8), y, w - lw - Px(8), h); Plain(l, -1, a, line); Plain(rr, -1, a, line);
             using (GraphicsPath p = Round(l, Px(16))) using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(l, 2, 2), A(a, Color.FromArgb(130, warm)), A(a, Color.FromArgb(8, warm)), 90f)) G.FillPath(b, p);
             float art = Math.Min(Px(122), h - Px(128)); RectangleF q = new RectangleF(x + (lw - art) / 2, y + Px(14), art, art); if (Settings.NotchMusic == 1) Record.Draw(G, now, q, a, acc); else NowPlaying.DrawArt(G, now ?? new Song(), q, Px(18), a * (now == null ? 0.6f : 1), acc); float ty = q.Bottom + Px(8);
-            Str(now == null ? "Nothing playing" : now.Title, x + Px(12), ty, lw - Px(24), Px(21), 14, FontStyle.Bold, A(a, Color.White), StringAlignment.Center); Str(now == null ? "" : now.Artist, x + Px(12), ty + Px(20), lw - Px(24), Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Center); for (int i = 0; i < 3; i++) SongKey(i, x + lw / 2 + (i - 1) * Px(48), l.Bottom - Px(32), i == 1 ? Px(42) : Px(32), a, now);
-            bool words = now != null && Lyrics.Has && !now.Phone; float gh = Settings.MusicBars ? Px(46) : 0, top = y + Px(12), room = h - gh - Px(20), step = room / 5;
+            Str(now == null ? "Nothing playing" : now.Title, x + Px(12), ty, lw - Px(24), Px(21), 14, FontStyle.Bold, A(a, Color.White), StringAlignment.Center); Str(now == null ? "" : now.Artist, x + Px(12), ty + Px(20), lw - Px(24), Px(17), 11.5f, FontStyle.Regular, A(a, dim), StringAlignment.Center); for (int i = 0; i < 3; i++) SongKey(i, x + lw / 2 + (i - 1) * Px(40), l.Bottom - Px(32), i == 1 ? Px(42) : Px(30), a, now); SideKey(153, x + lw / 2 - Px(76), l.Bottom - Px(32), Px(30), a, now); SideKey(154, x + lw / 2 + Px(76), l.Bottom - Px(32), Px(30), a, now);
+            List<Liked.One> mine = Liked.All; string lt = likedOpen ? "Lyrics" : "Liked  " + mine.Count; float pw2 = TextW(lt, 11.5f, FontStyle.Bold) + Px(likedOpen ? 20 : 36); RectangleF lp = new RectangleF(rr.Right - pw2 - Px(10), y + Px(9), pw2, Px(24)); Spot2(lp, 155); Card2(lp, Px(12), Color.FromArgb(hotWide == 155 ? 74 : 34, 255, 255, 255), a);
+            if (!likedOpen) Liked.Heart(G, new RectangleF(lp.X + Px(9), lp.Y + Px(6), Px(12), Px(12)), A(a, Liked.Red), true, Dpi); Str(lt, lp.X + Px(likedOpen ? 0 : 24), lp.Y, lp.Width - Px(likedOpen ? 0 : 24), lp.Height, 11.5f, FontStyle.Bold, A(a, Color.White), likedOpen ? StringAlignment.Center : StringAlignment.Near);
+            if (likedOpen)
+            {
+                Str("Liked songs", rr.X + Px(16), y + Px(9), rr.Width * 0.6f, Px(24), 14, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); float ry = y + Px(40), rh2 = Px(40); int fit = Math.Max(1, Math.Min(9, (int)((rr.Bottom - Px(6) - ry) / rh2))); likedFit = fit; likedTop = Math.Max(0, Math.Min(Math.Max(0, mine.Count - fit), likedTop));
+                if (mine.Count == 0) Str("Press the heart on a song to keep it here", rr.X + Px(16), ry, rr.Width - Px(32), rr.Bottom - ry - Px(20), 13, FontStyle.Regular, A(a, dim), StringAlignment.Center);
+                for (int i = 0; i < fit && likedTop + i < mine.Count; i++)
+                {
+                    Liked.One o = mine[likedTop + i]; RectangleF k = new RectangleF(rr.X + Px(8), ry + i * rh2, rr.Width - Px(18), rh2 - Px(2)), cr = new RectangleF(k.Right - Px(32), k.Y, Px(32), k.Height); Spot2(cr, 170 + i); Spot2(k, 160 + i); bool hv = hotWide == 160 + i || hotWide == 170 + i; if (hv) Card2(k, Px(11), Color.FromArgb(26, 255, 255, 255), a);
+                    Str(o.Title, k.X + Px(9), k.Y + Px(2), k.Width - Px(44), Px(19), 13, FontStyle.Bold, A(a, Color.White), StringAlignment.Near); Str(o.Artist == "" ? "Unknown artist" : o.Artist, k.X + Px(9), k.Y + Px(19), k.Width - Px(44), Px(16), 11, FontStyle.Regular, A(a, dim), StringAlignment.Near);
+                    if (hv) using (Pen n = new Pen(A(a, hotWide == 170 + i ? Liked.Red : dim), Px(1.6f))) { n.StartCap = n.EndCap = LineCap.Round; float cx = cr.X + cr.Width / 2, cy = cr.Y + cr.Height / 2, u = Px(3.6f); G.DrawLine(n, cx - u, cy - u, cx + u, cy + u); G.DrawLine(n, cx - u, cy + u, cx + u, cy - u); }
+                }
+                if (mine.Count > fit) { float all2 = rh2 * fit, bh2 = all2 * fit / mine.Count; Card2(new RectangleF(rr.Right - Px(7), ry + (all2 - bh2) * likedTop / (mine.Count - fit), Px(3), bh2), Px(1.5f), Color.FromArgb(90, 255, 255, 255), a); }
+                return;
+            }
+            bool words = now != null && Lyrics.Has && !now.Phone; float gh = Settings.MusicBars ? Px(46) : 0, top = y + Px(28), room = h - gh - Px(36), step = room / 5;
             if (words) for (int i = -2; i <= 2; i++) { string t = Lyrics.Line(i); if (t == "" && i != 0) continue; if (t == "") t = "\u266A"; float fs = i == 0 ? 17 : 13; while (fs > 11 && TextW(t, fs, i == 0 ? FontStyle.Bold : FontStyle.Regular) > rr.Width - Px(32)) fs -= 0.5f; Str(t, rr.X + Px(16), top + (i + 2) * step, rr.Width - Px(32), step, fs, i == 0 ? FontStyle.Bold : FontStyle.Regular, A(a, i == 0 ? Color.White : Color.FromArgb(Math.Abs(i) == 1 ? 130 : 70, 255, 255, 255)), StringAlignment.Near); }
             else Str(now == null ? "Lyrics show up here while a song plays" : now.Phone ? "No lyrics for songs on the phone" : Lyrics.State != "" ? Lyrics.State : "No lyrics for this song", rr.X + Px(16), top, rr.Width - Px(32), room, 14, FontStyle.Regular, A(a, dim), StringAlignment.Center);
             if (gh > 0) Loudness.Graph(G, new RectangleF(rr.X + Px(16), rr.Bottom - gh - Px(4), rr.Width - Px(32), gh - Px(6)), 36, A(a, acc), A(a, Theme.Second(acc)));
@@ -4396,6 +4422,7 @@ namespace SKDock
         protected override void OnMouseCaptureChanged(EventArgs e) { drag = -1; if (!Capture && moving2) Settings.Save(); if (!Capture) grabbed = moving2 = false; }
         protected override void OnMouseWheel(MouseEventArgs e)
         {
+            if (Broad && open > 0.9f && page == 6 && likedOpen) { likedTop = Math.Max(0, Math.Min(Math.Max(0, Liked.All.Count - likedFit), likedTop + (e.Delta > 0 ? -1 : 1))); dirty = true; return; }      /* likedFit, e */
             if (page == 4 && !swTab) { if (!focusing) Minutes(e.Delta > 0 ? 1 : -1); return; }
             if (page > 0) { pageAt = Math.Max(0, Math.Min(pageMax, pageAt - e.Delta * 0.5f * Dpi)); dirty = true; Fast(true); return; }
             if (Settings.Wheel) Native.Tap(e.Delta > 0 ? (byte)0xAF : (byte)0xAE);
@@ -5011,7 +5038,7 @@ namespace SKDock
     // The music pill opens this: the song on a record. Lift the needle off to pause, put it back to play.
     class MusicPanel : DockPanel
     {
-        readonly RectangleF[] keys = new RectangleF[3]; RectangleF bar; float arm = 4; bool held, moved; Point from;
+        readonly RectangleF[] keys = new RectangleF[3]; RectangleF bar, mix, like; float arm = 4; string told = ""; int toldAt; bool held, moved; Point from;
         public MusicPanel(Rectangle at) : base(at, "SKDock Music", 508) { Pace = 33; }
         Song Now2 { get { return NowPlaying.Current; } }
         PointF Pivot { get { return new PointF(P(318), P(62)); } }
@@ -5042,6 +5069,10 @@ namespace SKDock
                     if (i == 1 && n != null && n.Playing) { g.FillRectangle(b, kx - q, ky - q * 1.1f, q * 0.68f, q * 2.2f); g.FillRectangle(b, kx + q * 0.32f, ky - q * 1.1f, q * 0.68f, q * 2.2f); }
                     else { int dir = i == 0 ? -1 : 1; g.FillPolygon(b, new PointF[] { new PointF(kx - dir * q * 0.8f, ky - q * 1.15f), new PointF(kx + dir * q * 1.1f, ky), new PointF(kx - dir * q * 0.8f, ky + q * 1.15f) }); if (i != 1) g.FillRectangle(b, kx + (dir > 0 ? q * 1.05f : -q * 1.45f), ky - q * 1.1f, q * 0.4f, q * 2.2f); }
             }
+            float s3 = P(36); mix = new RectangleF(cx - P(134) - s3 / 2, y + (P(52) - s3) / 2, s3, s3); like = new RectangleF(cx + P(134) - s3 / 2, mix.Y, s3, s3); bool has = Liked.Has(n), can = NowPlaying.CanShuffle, on = can && NowPlaying.Shuffle == 1;
+            foreach (RectangleF k in new RectangleF[] { mix, like }) if (k.Contains(Mouse2)) using (SolidBrush b = new SolidBrush(Color.FromArgb(50, 255, 255, 255))) g.FillEllipse(b, k);
+            Liked.Cross(g, RectangleF.Inflate(mix, -P(9), -P(9)), on ? Theme.Mix(acc, Color.White, 0.25f) : Color.FromArgb(can ? 220 : 84, 255, 255, 255), on, D); Liked.Heart(g, RectangleF.Inflate(like, -P(9), -P(9)), has ? Liked.Red : Color.FromArgb(n == null ? 84 : 220, 255, 255, 255), has, D);
+            if (toldAt != 0 && Environment.TickCount - toldAt < 2200) Str(g, told, new RectangleF(m, Height - P(20), w, P(16)), 11, FontStyle.Regular, dim, StringAlignment.Center);
         }
         bool Near(Point p) { PointF a = Pivot, b = Tip(arm); float vx = b.X - a.X, vy = b.Y - a.Y, t = Math.Max(0.3f, Math.Min(1.05f, ((p.X - a.X) * vx + (p.Y - a.Y) * vy) / (vx * vx + vy * vy))), ex = a.X + vx * t - p.X, ey = a.Y + vy * t - p.Y; return ex * ex + ey * ey < P(15) * P(15); }
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left && Now2 != null && Near(e.Location)) { held = true; moved = false; from = e.Location; } }
@@ -5053,6 +5084,7 @@ namespace SKDock
         protected override void Click2(Point p)
         {
             Song n = Now2; if (held) { held = false; if (n != null && (!moved || n.Playing != arm > 21)) NowPlaying.Command(1); return; }
+            if (mix.Contains(p)) { told = NowPlaying.Mix(); toldAt = Environment.TickCount | 1; return; } if (like.Contains(p)) { told = Liked.Toggle(n); toldAt = Environment.TickCount | 1; return; }
             for (int i = 0; i < 3; i++) if (keys[i].Contains(p)) { NowPlaying.Command(i); return; } if (n != null && n.Len > 0 && RectangleF.Inflate(bar, P(4), P(6)).Contains(p)) NowPlaying.Seek(n.Len * Math.Max(0, Math.Min(1, (p.X - bar.X) / bar.Width)));
         }
     }
@@ -9239,9 +9271,85 @@ namespace SKDock
 
     class Song { public string Title = "", Artist = ""; public bool Playing, Phone; public Bitmap Art; public double Pos, Len; public int Stamp; }
 
+    // The songs the user likes, kept here: one per line in liked.txt. Players have no common way to be told about it.
+    static class Liked
+    {
+        public class One { public string Title, Artist, App; }
+        static List<One> all; static readonly HashSet<string> keys = new HashSet<string>();
+        static string File2 { get { return Path.Combine(Settings.Dir, "liked.txt"); } }
+        static string Key(string t, string a) { return (t + "\n" + a).ToLowerInvariant(); }
+        public static List<One> All
+        {
+            get
+            {
+                if (all != null) return all; all = new List<One>();
+                try { if (File.Exists(File2)) foreach (string l in File.ReadAllLines(File2, Encoding.UTF8)) { string[] q = l.Split('\t'); if (q.Length < 3 || q[0] == "" || !keys.Add(Key(q[0], q[1]))) continue; One o = new One(); o.Title = q[0]; o.Artist = q[1]; o.App = q[2]; all.Add(o); } } catch (Exception e) { Program.Log(e); }
+                return all;
+            }
+        }
+        static string Flat(string t) { return (t ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim(); }
+        public static bool Has(Song s) { return s != null && All != null && keys.Contains(Key(Flat(s.Title), Flat(s.Artist))); }
+        static void Save()
+        {
+            StringBuilder b = new StringBuilder(); foreach (One o in All) b.Append(o.Title).Append('\t').Append(o.Artist).Append('\t').Append(o.App).Append("\r\n");
+            try { Directory.CreateDirectory(Settings.Dir); string n = File2 + ".new"; File.WriteAllText(n, b.ToString(), Encoding.UTF8); File.Copy(n, File2, true); File.Delete(n); } catch (Exception e) { Program.Log(e); }
+        }
+        public static string Toggle(Song s)
+        {
+            if (s == null) return "Nothing is playing"; if (Has(s)) { string k = Key(Flat(s.Title), Flat(s.Artist)); One x = All.Find(delegate(One q) { return Key(q.Title, q.Artist) == k; }); if (x != null) Remove(x); return "Like removed"; }
+            One o = new One(); o.Title = Flat(s.Title); o.Artist = Flat(s.Artist); o.App = !s.Phone && NowPlaying.From.IndexOf("spotify", StringComparison.OrdinalIgnoreCase) >= 0 ? "spotify" : "web"; if (o.Title == "") return ""; All.Insert(0, o); keys.Add(Key(o.Title, o.Artist)); Save(); return "Liked";
+        }
+        public static void Remove(One o) { if (All.Remove(o)) { keys.Remove(Key(o.Title, o.Artist)); Save(); } }
+        // Looks the song up where it was heard: in Spotify, or on YouTube.
+        public static void Open(One o) { string q = Uri.EscapeDataString((o.Title + " " + (o.Artist == "YouTube" ? "" : o.Artist)).Trim()); Shell.OpenSoon(o.App == "spotify" ? "spotify:search:" + q : "https://www.youtube.com/results?search_query=" + q); }
+
+        public static void Heart(Graphics g, RectangleF r, Color c, bool full, float d)
+        {
+            float u = Math.Min(r.Width, r.Height) / 2, x = r.X + r.Width / 2, y = r.Y + r.Height / 2 + u * 0.06f;
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddBezier(x, y + u * 0.88f, x - u * 0.42f, y + u * 0.52f, x - u, y + u * 0.18f, x - u, y - u * 0.30f); p.AddBezier(x - u, y - u * 0.30f, x - u, y - u * 0.98f, x - u * 0.24f, y - u * 1.04f, x, y - u * 0.44f); p.AddBezier(x, y - u * 0.44f, x + u * 0.24f, y - u * 1.04f, x + u, y - u * 0.98f, x + u, y - u * 0.30f); p.AddBezier(x + u, y - u * 0.30f, x + u, y + u * 0.18f, x + u * 0.42f, y + u * 0.52f, x, y + u * 0.88f); p.CloseFigure();
+                if (full) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p); else using (Pen n = new Pen(c, 1.6f * d)) { n.LineJoin = LineJoin.Round; g.DrawPath(n, p); }
+            }
+        }
+        public static void Cross(Graphics g, RectangleF r, Color c, bool on, float d)        // two crossing arrows, with a dot under them while shuffle is on
+        {
+            float u = Math.Min(r.Width, r.Height) / 2, x = r.X + r.Width / 2, y = r.Y + r.Height / 2, t = u * 0.50f, e = u * 0.95f, k = u * 0.34f;
+            using (Pen n = new Pen(c, 1.6f * d))
+            {
+                n.StartCap = n.EndCap = LineCap.Round; n.LineJoin = LineJoin.Round;
+                g.DrawBezier(n, x - e, y + t, x - u * 0.15f, y + t, x - u * 0.05f, y - t, x + e * 0.85f, y - t); g.DrawBezier(n, x - e, y - t, x - u * 0.62f, y - t, x - u * 0.48f, y - t * 0.8f, x - u * 0.30f, y - t * 0.42f); g.DrawBezier(n, x + u * 0.08f, y + t * 0.42f, x + u * 0.26f, y + t * 0.85f, x + u * 0.45f, y + t, x + e * 0.85f, y + t);
+                for (int i = -1; i <= 1; i += 2) g.DrawLines(n, new PointF[] { new PointF(x + e - k, y + i * t - k), new PointF(x + e, y + i * t), new PointF(x + e - k, y + i * t + k) });
+            }
+            if (on) using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x - 2 * d, r.Bottom + 1.5f * d, 4 * d, 4 * d);
+        }
+        public static readonly Color Red = Color.FromArgb(255, 86, 116);
+    }
+
     static class NowPlaying
     {
         public static volatile Song Current;                   // null when nothing is open
+        public static volatile int Shuffle = -1;               // -1 this player cannot, 0 off, 1 on
+        public static volatile string From = ""; static int shuffledAt;      // the app that plays
+        public static bool CanShuffle { get { Song c = Current; return c != null && !c.Phone && Shuffle >= 0; } }
+        public static string Mix()
+        {
+            Song c = Current; object s = session2; if (c == null) return "Nothing is playing"; if (c.Phone) return "Not on the phone"; if (s == null || Shuffle < 0) return "No shuffle here";
+            bool on = Shuffle == 0; Shuffle = on ? 1 : 0; shuffledAt = Environment.TickCount | 1;
+            ThreadPool.QueueUserWorkItem(delegate { bool ok = false; try { ok = (bool)Wait(tSession.GetMethod("TryChangeShuffleActiveAsync").Invoke(s, new object[] { on }), typeof(bool)); } catch (Exception e) { Program.Log(e); } if (!ok) { shuffledAt = 0; Program.Note("shuffle refused by " + From); } wake.Set(); });
+            return on ? "Shuffle on" : "Shuffle off";
+        }
+        static void ReadShuffle(object session)
+        {
+            if (shuffledAt != 0 && Environment.TickCount - shuffledAt < 2500) return; int v = -1;
+            try
+            {
+                object info = tSession.GetMethod("GetPlaybackInfo").Invoke(session, null), c = tInfo.GetProperty("Controls").GetValue(info, null); Type tc = Rt(Ns + "SessionPlaybackControls", "Windows.Media.Control");
+                if ((bool)tc.GetProperty("IsShuffleEnabled").GetValue(c, null)) { object on = tInfo.GetProperty("IsShuffleActive").GetValue(info, null); v = on is bool && (bool)on ? 1 : 0; }
+            }
+            catch { }
+            Shuffle = v;
+        }
         const string Ns = "Windows.Media.Control.GlobalSystemMediaTransportControls";
         static Type tManager, tSession, tProps, tInfo;
         static object manager, session2;
@@ -9338,7 +9446,7 @@ namespace SKDock
         static Song FromWindows()
         {
             object session = tManager.GetMethod("GetCurrentSession").Invoke(manager, null);
-            if (session == null) { session2 = null; return null; }
+            if (session == null) { session2 = null; Shuffle = -1; return null; }
             bool playing = IsPlaying(session);
             if (!playing)                                       // another app may be the one making sound
                 try
@@ -9347,7 +9455,7 @@ namespace SKDock
                         if (IsPlaying(o)) { session = o; playing = true; break; }
                 }
                 catch { }
-            session2 = session;
+            session2 = session; ReadShuffle(session); try { From = tSession.GetProperty("SourceAppUserModelId").GetValue(session, null) as string ?? ""; } catch { From = ""; }
             object props = Wait(tSession.GetMethod("TryGetMediaPropertiesAsync").Invoke(session, null), tProps);
             if (props == null) return null;
             Song s = new Song();
